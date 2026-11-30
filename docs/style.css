@@ -57,3 +57,46 @@ nav.top-nav a:hover {
   max-width: 1200px;
   margin: 0 auto;
 }
+
+/* ========== TEXT PAGES (CV, 404 – rendered via _layouts/site.html) ========== */
+html:has(.prose), body:has(.prose) { height: auto; min-height: 100%; }
+
+.page-content.prose {
+  max-width: 860px;
+  padding: calc(var(--header-h) + 2.5rem) 1.5rem 4rem;
+  line-height: 1.65;
+  font-size: 1.05rem;
+  color: rgba(233, 241, 255, 0.92);
+}
+
+.prose h1 {
+  font-size: 1.7rem;
+  margin: 2.75rem 0 1rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(217, 226, 255, 0.15);
+  color: #fff;
+}
+.prose h1:first-child { margin-top: 0; }
+
+.prose h4 {
+  font-size: 1.1rem;
+  margin: 1.75rem 0 0.4rem;
+  color: var(--accent);
+}
+
+.prose p { margin: 0 0 0.9rem; }
+.prose em { color: rgba(217, 226, 255, 0.72); }
+.prose ul { padding-left: 1.25rem; }
+.prose li { margin-bottom: 0.5rem; }
+
+.prose a {
+  color: #8fb4ff;
+  text-decoration: underline;
+  text-decoration-color: rgba(143, 180, 255, 0.4);
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.prose a:hover { color: #fff; text-decoration-color: #fff; }
+
+.not-found { text-align: center; padding-top: 3rem; }
+.not-found h1 { font-size: 5rem; border: none; margin-bottom: 0.5rem; }

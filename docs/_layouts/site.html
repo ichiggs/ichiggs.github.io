@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{% if page.title %}{{ page.title }} – {% endif %}Dr. Ieuan Higgs</title>
+  <meta name="description" content="{{ page.description | default: site.description | strip_newlines | strip }}">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+</head>
+
+<body>
+  <div id="header-container"></div>
+
+  <main class="page-content prose">
+    {{ content }}
+  </main>
+
+  <script src="/assets/js/header.js"></script>
+</body>
+</html>

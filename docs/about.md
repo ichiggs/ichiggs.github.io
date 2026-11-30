@@ -1,5 +1,5 @@
 ---
-layout: page
+layout: site
 title: CV
 permalink: /about/
 ---

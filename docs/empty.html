@@ -47,26 +47,8 @@
     </div>
   </div>
 
-  <!-- Import shared header dynamically -->
-  <script>
-    fetch('/assets/html/header.html')
-      .then(res => res.text())
-      .then(html => {
-        document.getElementById('header-container').innerHTML = html;
-
-        // Re-attach dropdown behavior
-        const toggle = document.getElementById('dropdownToggle');
-        const menu = document.getElementById('dropdownMenu');
-        if(toggle && menu){
-          toggle.addEventListener('click', e => {
-            e.stopPropagation();
-            menu.style.display = (menu.style.display==='block')?'none':'block';
-          });
-          document.addEventListener('click', () => menu.style.display='none');
-          document.addEventListener('keydown', e => { if(e.key==='Escape') menu.style.display='none'; });
-        }
-      });
-  </script>
+  <!-- Shared header + dropdown -->
+  <script src="/assets/js/header.js"></script>
 
   <!-- ======================== -->
   <!-- Add page-specific scripts here -->
