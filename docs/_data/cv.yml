@@ -75,19 +75,42 @@ sections:
   - id: grants
     title: Grants & Funding
     entries:
-      - title: Small research grant, machine learning for solar wind forecasting
+      - when: 2026
+        title: Pump-priming grant, machine learning for solar wind forecasting
         org: approx. £1.5k
-        detail: Funding to explore machine learning approaches for forecasting the solar wind, a key driver of space weather.
+        detail: Pump-priming funding to explore machine learning approaches for forecasting the solar wind, a key driver of space weather.
 
   - id: teaching
     title: Teaching
     entries:
+      - when: Current
+        title: Working towards Fellowship of the Higher Education Academy (FHEA)
+        org: Advance HE
+        detail: >-
+          Building towards Fellowship, which recognises effective and inclusive teaching practice in a substantive
+          teaching role, under the UK Professional Standards Framework.
       - when: 2026, 2027
         title: MSc Big Data and Cloud Computing
         org: University of Reading, Module lecturer
         detail: >-
           Core concepts and design principles behind big data management and large-scale distributed computing
           platforms, alongside professional skills in documentation, project management and technical communication.
+      - when: 2026, 2027
+        title: DARC Training Course on Data Assimilation and its Interface with Machine Learning
+        org: Data Assimilation Research Centre (DARC) and NCEO, University of Reading, Lecturer and demonstrator
+        detail: >-
+          An intensive week-long course on data assimilation, pairing lectures with hands-on practical sessions. I give
+          the introductory lecture on machine learning and how it connects to data assimilation, and demonstrate in the
+          practical sessions.
+        links:
+          - label: DARC training courses
+            url: https://ourresearch.reading.ac.uk/met-darc/training/training-courses/
+      - when: 2026
+        title: Associate Fellow of the Higher Education Academy (AFHEA)
+        org: Advance HE
+        detail: >-
+          National recognition, under the UK Professional Standards Framework, of effective approaches to teaching and
+          supporting learning in higher education.
       - when: 2025, 2026
         title: Python Induction for MSc and PhD students in Meteorology
         org: University of Reading, Course leader
@@ -99,15 +122,16 @@ sections:
             url: https://github.com/ichiggs/Met-Python-Induction-2026
           - label: 2025 materials
             url: https://github.com/ichiggs/Met-Python-Induction-2025
-      - when: 2023
-        title: Programming in Python for Data Science
-        org: University of Reading, Computer Science, Demonstrator
+      - when: 2022 – 2023
+        title: Computer Science Demonstrator
+        org: University of Reading, Department of Computer Science
+        detail: >-
+          Supported students in practical sessions for *Programming in C/C++* (first year, 2022) and *Programming in
+          Python for Data Science* (second year, 2023).
         links:
-          - label: Module page
+          - label: Python for Data Science module
             url: https://www.reading.ac.uk/modules/documents?acyear=2022%252f3&modcode=CS2PP22&schoolcode=MPS%7CMPS%20CS%7CMPS%20MATHST%7CMPS%20MATHST%20S%7CMPS%20MET
-      - when: 2022
-        title: Programming in C/C++
-        org: University of Reading, Computer Science, Demonstrator
+
 
   - id: supervision
     title: Supervision
