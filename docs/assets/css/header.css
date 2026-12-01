@@ -13,7 +13,7 @@ html,body{
   background: radial-gradient(circle at 30% 20%, rgba(10,18,32,0.8), rgba(3,6,10,1) 60%), 
               linear-gradient(180deg,var(--bg-1),var(--bg-2));
   color:#fff;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ========== FIXED HEADER ========== */
@@ -130,6 +130,15 @@ nav.top-nav a:hover,
   overflow:hidden;
 }
 
+nav.top-nav a, #dropdownToggle{ white-space:nowrap; }
+
+/* ========== MEDIUM SCREENS ========== */
+@media (max-width: 1150px) and (min-width: 761px){
+  header h1{ font-size:30px; }
+  header p.small{ font-size:16px; }
+  nav.top-nav{ gap:8px; font-size:17px; }
+}
+
 /* ========== SMALL SCREENS ========== */
 @media (max-width: 760px){
   :root{ --header-h: 96px; }
@@ -144,8 +153,8 @@ nav.top-nav a:hover,
   header h1{ font-size:24px; }
   header p.small{ font-size:13px; }
 
-  nav.top-nav{ gap:4px; font-size:15px; }
-  nav.top-nav a, #dropdownToggle{ padding:6px 8px; }
+  nav.top-nav{ gap:2px; font-size:14px; flex-wrap:wrap; justify-content:center; }
+  nav.top-nav a, #dropdownToggle{ padding:6px 7px; }
 
   .dropdown .menu{
     top:calc(100% + 10px);

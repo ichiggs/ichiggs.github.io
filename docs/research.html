@@ -1,0 +1,123 @@
+---
+layout: site
+title: Research
+main_class: wide
+description: Key papers by Dr Ieuan Higgs on machine learning, data assimilation and explainable AI for Earth system science.
+---
+
+<h1>Research</h1>
+
+<p class="lede">
+  I'm a computer scientist developing new AI, machine learning and computational methods, and the theory
+  behind them, for Earth system science: making forecasts of the ocean and the atmosphere faster, sharper
+  and easier to trust. Below are a few key papers, each with a short
+  plain-language summary. The full list is on
+  <a href="https://scholar.google.com/citations?user=yYNEUSIAAAAJ&hl=en">Google Scholar</a> and
+  <a href="https://www.researchgate.net/profile/Ieuan-Higgs">ResearchGate</a>.
+</p>
+
+<div class="theme-filter" role="group" aria-label="Filter papers by theme">
+  <button type="button" class="chip active" data-theme="all">All</button>
+  <button type="button" class="chip" data-theme="ocean">Marine biogeochemistry</button>
+  <button type="button" class="chip" data-theme="urban">Urban meteorology</button>
+  <button type="button" class="chip" data-theme="xai">Explainable AI</button>
+</div>
+
+<div class="papers">
+
+  <article class="paper" id="xai" data-theme="xai">
+    <div class="paper-meta"><span class="tag tag-xai">Explainable AI</span><span>arXiv preprint · 2026</span></div>
+    <h2>Explainable AI for Geoscientific Regression: Evaluating Sensitivity and Attribution Methods with the Lorenz-63 System and Applications</h2>
+    <p class="authors"><strong>I. Higgs</strong>, T. Jones, K. Hunt, A.-L. Ellis</p>
+    <p>
+      When an AI model explains its own prediction, how do we know the explanation is right? We use
+      the chaotic Lorenz '63 system, whose equations we know exactly, to work out the "true" physical
+      explanation and compare popular XAI methods against it. Different method families turn out to
+      answer different questions, and an emulator's explanations can drift furthest from the physics
+      exactly where its forecasts look best. Good accuracy on its own is not a reason to trust an explanation.
+    </p>
+    <div class="paper-links">
+      <a href="https://arxiv.org/abs/2608.07406">arXiv</a>
+      <a href="/lorenz" class="demo-link">Try the Lorenz '63 demo</a>
+    </div>
+  </article>
+
+  <article class="paper" id="hybrid-da" data-theme="ocean">
+    <div class="paper-meta"><span class="tag tag-ocean">Marine biogeochemistry</span><span>Biogeosciences · 2026</span></div>
+    <h2>Hybrid machine learning data assimilation for marine biogeochemistry</h2>
+    <p class="authors"><strong>I. Higgs</strong>, R. Bannister, J. Skákala, A. Carrassi, S. Ciavatta</p>
+    <p>
+      Satellites see only a few ocean variables, such as surface chlorophyll, but a forecast has to
+      update the whole ecosystem: nutrients, zooplankton, and everything below the surface. We train
+      machine learning models to learn how the unobserved variables should respond to the observed
+      ones, and build them into a prototype of the system used to forecast the North-West European Shelf.
+      This is the first attempt of its kind for marine biogeochemistry, and it offers a cheaper route
+      than expensive ensemble methods.
+    </p>
+    <div class="paper-links">
+      <a href="https://doi.org/10.5194/bg-23-315-2026">Paper (open access)</a>
+      <a href="/da_demo" class="demo-link">Try the data assimilation demo</a>
+    </div>
+  </article>
+
+  <article class="paper" id="emulators" data-theme="ocean">
+    <div class="paper-meta"><span class="tag tag-ocean">Marine biogeochemistry</span><span>arXiv / EGUsphere preprint · 2026</span></div>
+    <h2>Deep learning model emulators for marine biogeochemistry forecasting from days to decades</h2>
+    <p class="authors">J. Skákala, <strong>I. Higgs</strong>, D. Moffat</p>
+    <p>
+      Full ecosystem models are accurate but slow. We train neural networks (LSTMs and physics-informed
+      1D CNNs) to emulate the ERSEM biogeochemistry model through the water column at station L4 in the
+      western English Channel. The emulators stay stable over multi-decadal runs, can anticipate the
+      timing of spring phytoplankton blooms years ahead, and run in a fraction of the time of the original model.
+    </p>
+    <div class="paper-links">
+      <a href="https://arxiv.org/abs/2606.27168">arXiv</a>
+      <a href="https://egusphere.copernicus.org/preprints/2026/egusphere-2026-3784/">EGUsphere</a>
+    </div>
+  </article>
+
+  <article class="paper" id="networks" data-theme="ocean">
+    <div class="paper-meta"><span class="tag tag-ocean">Marine biogeochemistry</span><span>Biogeosciences · 2024</span></div>
+    <h2>Investigating ecosystem connections in the shelf sea environment using complex networks</h2>
+    <p class="authors"><strong>I. Higgs</strong>, J. Skákala, R. Bannister, A. Carrassi, S. Ciavatta</p>
+    <p>
+      Which parts of the ocean "talk" to each other? We turn coupled physics and biogeochemistry
+      model output into a network, linking locations whose behaviour is strongly related.
+      The network shows how far each location's influence reaches and splits the shelf into regions that
+      share a lot of information internally but little across their boundaries. Both results are useful
+      for data assimilation, machine learning and noise modelling.
+    </p>
+    <div class="paper-links">
+      <a href="https://doi.org/10.5194/bg-21-731-2024">Paper (open access)</a>
+      <a href="/network_demo" class="demo-link">Try the ocean network demo</a>
+    </div>
+  </article>
+
+  <article class="paper" id="urban-heat" data-theme="urban">
+    <div class="paper-meta"><span class="tag tag-urban">Urban meteorology</span><span>Meteorological Applications · 2024</span></div>
+    <h2>Machine learning bias correction and downscaling of urban heatwave temperature predictions from kilometre to hectometre scale</h2>
+    <p class="authors">L. Blunn <em>et al.</em> (incl. <strong>I. Higgs</strong>)</p>
+    <p>
+      Heatwaves hit cities street by street, but weather models work on kilometre-scale grids. Working with the
+      Met Office, we trained machine learning models on citizen weather-station data and detailed land-cover
+      maps to correct and downscale UKV forecasts over London to a 100 m grid. Temperature errors fell by up
+      to 11%, and the urban heat island was captured far better than with simpler statistical methods.
+    </p>
+    <div class="paper-links">
+      <a href="https://doi.org/10.1002/met.2200">Paper (open access)</a>
+    </div>
+  </article>
+
+</div>
+
+<script>
+  document.querySelectorAll('.theme-filter .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.theme-filter .chip').forEach(c => c.classList.toggle('active', c === chip));
+      const theme = chip.dataset.theme;
+      document.querySelectorAll('.paper').forEach(p => {
+        p.hidden = theme !== 'all' && p.dataset.theme !== theme;
+      });
+    });
+  });
+</script>

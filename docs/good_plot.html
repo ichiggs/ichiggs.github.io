@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Making a Good Plot – Dr. Ieuan Higgs</title>
+  <meta name="description" content="Interactive guide: turn a bad scientific figure into a good one, one principle at a time.">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+
+  <style>
+    .principles { display: grid; gap: 6px; }
+    .principle {
+      display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start;
+      padding: 9px 11px; border-radius: 10px; cursor: pointer;
+      border: 1px solid rgba(217,226,255,0.1); transition: border-color .15s, background .15s;
+    }
+    .principle:has(input:checked) { border-color: rgba(155,232,155,0.45); background: rgba(155,232,155,0.07); }
+    .principle input { margin-top: 3px; accent-color: #9be89b; width: 16px; height: 16px; }
+    .principle b { display: block; font-size: 0.92rem; color: #fff; font-weight: 600; }
+    .principle small { display: block; font-size: 0.8rem; color: rgba(217,226,255,0.62); line-height: 1.45; margin-top: 2px; }
+    .principle .grp { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .08em; color: rgba(217,226,255,0.45); }
+
+    .score { display: flex; align-items: center; gap: 12px; margin-bottom: 0.9rem; }
+    .score-bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.06); overflow: hidden; }
+    .score-bar div { height: 100%; background: linear-gradient(90deg, #ffb98a, #ffe08a, #9be89b); transition: width .3s; }
+    .score span { font-size: 0.9rem; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .figure { background: #fff; border-radius: 10px; overflow: hidden; }
+    .figure canvas { width: 100%; display: block; }
+    #lineFig { aspect-ratio: 16 / 9; }
+    @media (max-width: 600px) { #lineFig { aspect-ratio: 4 / 3.4; } #mapFig { aspect-ratio: 4 / 3; } }
+    #mapFig { aspect-ratio: 16 / 8; }
+    .fig-cap { font-size: 0.82rem; color: rgba(217,226,255,0.6); margin: 0.6rem 0 0; }
+    .cvd #lineFig, .cvd #mapFig { filter: url(#deuteranopia); }
+    .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; color: rgba(217,226,255,0.8); cursor: pointer; margin-top: 0.8rem; }
+    .toggle input { accent-color: #ffe08a; }
+  </style>
+</head>
+
+<body>
+  <div id="header-container"></div>
+
+  <!-- Colour-blindness preview: approximate deuteranopia (red–green colour blindness, ~5% of men) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="deuteranopia" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/>
+    </filter>
+  </svg>
+
+  <main class="page-content demo">
+    <h1>Making a good plot</h1>
+    <p class="demo-sub">
+      A figure is often the first, and sometimes the only, part of your work that people look at. Both figures below
+      start out with common mistakes. Tick each principle to fix one problem at a time and see what changes. Or jump
+      straight to the finished version and work backwards. (The data are made up for illustration.)
+    </p>
+
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>Principles</h2>
+          <div class="score"><div class="score-bar"><div id="scoreBar"></div></div><span id="scoreTxt"></span></div>
+          <div class="principles" id="principles"></div>
+          <div class="btn-row" style="margin-top:0.9rem">
+            <button class="btn" id="fixAll">Fix everything</button>
+            <button class="btn secondary" id="breakAll">Back to the bad plot</button>
+          </div>
+          <label class="toggle"><input type="checkbox" id="cvd"> Preview with red–green colour blindness</label>
+        </div>
+      </div>
+
+      <div class="demo-visual" id="figs">
+        <div class="panel">
+          <h2>Figure 1: a time series</h2>
+          <div class="figure"><canvas id="lineFig"></canvas></div>
+          <p class="fig-cap">Monthly sea-surface temperature (SST), relative to 2015, at three (synthetic) sites over ten years.</p>
+        </div>
+        <div class="panel">
+          <h2>Figure 2: a map</h2>
+          <div class="figure"><canvas id="mapFig"></canvas></div>
+          <p class="fig-cap">A (synthetic) temperature anomaly field: warmer and cooler than average.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+
+    // ---------- principles ----------
+    const P = [
+      { id: 'title',   grp: 'Figure 1', name: 'Make the title say the finding',
+        why: '"Figure 1" tells the reader nothing. A title that states the result tells them what to look for.' },
+      { id: 'labels',  grp: 'Figure 1', name: 'Label axes, with units',
+        why: 'Without a quantity, its units (°C) and a time axis in years, the numbers are meaningless.' },
+      { id: 'fonts',   grp: 'Figure 1', name: 'Use readable font sizes',
+        why: 'Text should still be readable when the figure is shrunk onto a slide or a journal column.' },
+      { id: 'clutter', grp: 'Figure 1', name: 'Remove clutter',
+        why: 'Heavy gridlines, grey backgrounds, boxes and a marker on every point add ink without adding information.' },
+      { id: 'palette', grp: 'Figure 1', name: 'Use a colour-blind-friendly palette',
+        why: 'Red and green look alike to about 1 in 12 men. The Okabe–Ito colours stay distinct for most people.' },
+      { id: 'direct',  grp: 'Figure 1', name: 'Label lines directly',
+        why: 'A legend box hides data and makes readers look back and forth. Put the names next to the lines.' },
+      { id: 'signal',  grp: 'Figure 1', name: 'Show the signal, not just the noise',
+        why: 'A 12-month running mean makes the trend obvious, while the faint raw data stay visible for honesty.' },
+      { id: 'cmap',    grp: 'Figure 2', name: 'Use a perceptual, zero-centred colour map',
+        why: '"Jet" (the rainbow) creates sharp bands that are not in the data. For anomalies, use a diverging map with white at zero.' },
+      { id: 'cbar',    grp: 'Figure 2', name: 'Add a colour bar with units',
+        why: 'A colour without a scale is just decoration. Readers need to know what each colour means.' },
+    ];
+    const on = {};
+    $('principles').innerHTML = P.map(p => `
+      <label class="principle"><input type="checkbox" data-id="${p.id}">
+        <span><span class="grp">${p.grp}</span><b>${p.name}</b><small>${p.why}</small></span></label>`).join('');
+    document.querySelectorAll('#principles input').forEach(cb => cb.addEventListener('change', () => { on[cb.dataset.id] = cb.checked; draw(); }));
+    const setAll = v => { document.querySelectorAll('#principles input').forEach(cb => { cb.checked = v; on[cb.dataset.id] = v; }); draw(); };
+    $('fixAll').addEventListener('click', () => setAll(true));
+    $('breakAll').addEventListener('click', () => setAll(false));
+    $('cvd').addEventListener('change', e => $('figs').classList.toggle('cvd', e.target.checked));
+
+    // ---------- synthetic data ----------
+    function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    const rng = mulberry32(42);
+    const gauss = () => { let u = 0; while (!u) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
+    const N = 120, YEAR0 = 2015;
+    const SERIES = [
+      { name: 'North Sea',       trend: 0.6, phase: 0.0 },
+      { name: 'Western Channel', trend: 1.0, phase: 0.4 },
+      { name: 'Celtic Sea',      trend: 2.0, phase: 0.8 },
+    ].map(s => {
+      let red = 0;
+      const y = Array.from({ length: N }, (_, m) => { red = 0.6 * red + 0.35 * gauss(); return s.trend * m / N + 0.9 * Math.sin(2 * Math.PI * m / 12 + s.phase) + red; });
+      const mean = y.map((_, i) => { const a = Math.max(0, i - 5), b = Math.min(N - 1, i + 6); let t = 0; for (let k = a; k <= b; k++) t += y[k]; return t / (b - a + 1); });
+      return { ...s, y, mean };
+    });
+
+    const GW = 160, GH = 80;
+    const field = new Float32Array(GW * GH);
+    for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
+      const x = i / GW, y = j / GH;
+      field[j * GW + i] = 1.8 * Math.exp(-((x - 0.3) ** 2 + (y - 0.4) ** 2) / 0.03) - 1.5 * Math.exp(-((x - 0.72) ** 2 + (y - 0.6) ** 2) / 0.02)
+        + 0.6 * Math.sin(6 * x + 2) * Math.cos(5 * y) + 0.5 * (x - 0.5);
+    }
+
+    // ---------- colour maps ----------
+    function jet(t) {
+      const r = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 3))), g = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 2))), b = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * t - 1)));
+      return [r * 255, g * 255, b * 255];
+    }
+    const RDBU = ['#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#f7f7f7', '#fddbc7', '#f4a582', '#d6604d', '#b2182b'].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+    function rdbu(t) {
+      t = Math.max(0, Math.min(1, t)) * (RDBU.length - 1);
+      const i = Math.min(RDBU.length - 2, Math.floor(t)), f = t - i;
+      return RDBU[i].map((v, k) => v + (RDBU[i + 1][k] - v) * f);
+    }
+
+    // ---------- canvas helpers ----------
+    function prep(cv) {
+      const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+      const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: r.width, h: r.height };
+    }
+    const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial';
+
+    // ---------- Figure 1 ----------
+    function drawLine() {
+      const { ctx, w, h } = prep($('lineFig'));
+      const k = w / 720;                                  // scale text and spacing with figure width
+      const ks = Math.min(1.3, Math.max(0.55, k));
+      const fs = (on.fonts ? 15 : 9) * ks;
+      const colours = on.palette ? ['#0072B2', '#E69F00', '#D55E00'] : ['#4daf4a', '#e41a1c', '#a65628'];
+      // Right margin fits the longest direct label at the current font size
+      ctx.font = `600 ${fs}px ${FONT}`;
+      const labelW = Math.max(...SERIES.map(s => ctx.measureText(s.name).width));
+      const L = (on.labels ? 62 : 36) * ks + (on.labels ? fs : 0), R = on.direct ? labelW + 14 : 16 * ks;
+      const T = (on.title ? 22 : 18) * ks + fs * 1.4, B = (on.labels ? 30 : 22) * ks + fs * (on.labels ? 2 : 1);
+      const pw = w - L - R, ph = h - T - B;
+      const yMin = -2.5, yMax = 4;
+      const X = m => L + m / (N - 1) * pw, Y = v => T + (1 - (v - yMin) / (yMax - yMin)) * ph;
+
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+      if (!on.clutter) { ctx.fillStyle = '#dcdcdc'; ctx.fillRect(L, T, pw, ph); }
+
+      // grid
+      ctx.lineWidth = on.clutter ? 1 : 1.2;
+      ctx.strokeStyle = on.clutter ? '#eee' : '#555';
+      for (let v = -2; v <= 4; v += on.clutter ? 2 : 0.5) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
+      if (!on.clutter) for (let m = 0; m < N; m += 6) { ctx.beginPath(); ctx.moveTo(X(m), T); ctx.lineTo(X(m), T + ph); ctx.stroke(); }
+      if (on.clutter) { ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke(); }
+
+      // axes
+      ctx.strokeStyle = '#000'; ctx.lineWidth = on.clutter ? 1 : 2;
+      if (on.clutter) { ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(L, T + ph); ctx.lineTo(L + pw, T + ph); ctx.stroke(); }
+      else ctx.strokeRect(L, T, pw, ph);
+
+      // ticks
+      ctx.fillStyle = '#333'; ctx.font = `${fs}px ${FONT}`;
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let v = -2; v <= 4; v += 2) ctx.fillText(on.labels ? (v > 0 ? '+' : '') + v : v.toFixed(1), L - 6, Y(v));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      if (on.labels) for (let yr = 0; yr <= 10; yr += 2) ctx.fillText(YEAR0 + yr, X(Math.min(N - 1, yr * 12)), T + ph + 6);
+      else for (let m = 0; m < N; m += 20) ctx.fillText(m, X(m), T + ph + 6);
+
+      // axis labels
+      if (on.labels) {
+        ctx.fillStyle = '#222'; ctx.font = `${fs}px ${FONT}`;
+        ctx.fillText('Year', L + pw / 2, T + ph + 8 + fs * 1.4);
+        ctx.save(); ctx.translate(8 * ks, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textBaseline = 'top';
+        ctx.fillText('SST change since 2015 (°C)', 0, 0); ctx.restore();
+      }
+
+      // data
+      SERIES.forEach((s, i) => {
+        ctx.strokeStyle = colours[i]; ctx.globalAlpha = on.signal ? 0.25 : 1; ctx.lineWidth = on.signal ? 1 : 1.5;
+        ctx.beginPath(); s.y.forEach((v, m) => m ? ctx.lineTo(X(m), Y(v)) : ctx.moveTo(X(m), Y(v))); ctx.stroke();
+        if (!on.clutter) { ctx.fillStyle = colours[i]; s.y.forEach((v, m) => { ctx.beginPath(); ctx.arc(X(m), Y(v), 2.6, 0, 7); ctx.fill(); }); }
+        ctx.globalAlpha = 1;
+        if (on.signal) { ctx.lineWidth = 3.2; ctx.beginPath(); s.mean.forEach((v, m) => m ? ctx.lineTo(X(m), Y(v)) : ctx.moveTo(X(m), Y(v))); ctx.stroke(); }
+      });
+
+      // legend or direct labels
+      if (on.direct) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `600 ${fs}px ${FONT}`;
+        const ends = SERIES.map((s, i) => ({ i, y: Y(on.signal ? s.mean[N - 1] : s.y[N - 1]) })).sort((a, b) => a.y - b.y);
+        for (let j = 1; j < ends.length; j++) if (ends[j].y - ends[j - 1].y < fs * 1.3) ends[j].y = ends[j - 1].y + fs * 1.3;
+        ends.forEach(e => { ctx.fillStyle = colours[e.i]; ctx.fillText(SERIES[e.i].name, L + pw + 8, e.y); });
+      } else {
+        const lx = L + 10, ly = T + 10, lw = 150 * ks, lh = fs * 1.6 * 3 + 10;
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+        ctx.fillRect(lx, ly, lw, lh); ctx.strokeRect(lx, ly, lw, lh);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `${fs}px ${FONT}`;
+        SERIES.forEach((s, i) => {
+          const yy = ly + 5 + fs * 0.8 + i * fs * 1.6;
+          ctx.strokeStyle = colours[i]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx + 8, yy); ctx.lineTo(lx + 28, yy); ctx.stroke();
+          ctx.fillStyle = '#000'; ctx.fillText(on.labels ? s.name : `series_${i + 1}`, lx + 34, yy);
+        });
+      }
+
+      // title
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#111';
+      if (on.title) {
+        const title = 'The Celtic Sea warmed fastest: about 2 °C in a decade';
+        let tf = fs * 1.15; ctx.font = `600 ${tf}px ${FONT}`;
+        const avail = w - L - 10;
+        if (ctx.measureText(title).width > avail) { tf *= avail / ctx.measureText(title).width; ctx.font = `600 ${tf}px ${FONT}`; }
+        ctx.fillText(title, L, T - 10 * ks);
+      }
+      else { ctx.font = `${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Figure 1', L + pw / 2, T - 8 * ks); }
+    }
+
+    // ---------- Figure 2 ----------
+    function drawMap() {
+      const { ctx, w, h } = prep($('mapFig'));
+      const k = w / 720, fs = 13 * Math.min(1.3, Math.max(0.6, k));
+      const cbW = on.cbar ? 90 * k : 0, pad = 14 * k;
+      const mw = w - cbW - pad * 2, mh = h - pad * 2;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+
+      // field -> image
+      const img = ctx.createImageData(GW, GH);
+      const lim = 2.2;
+      for (let p = 0; p < GW * GH; p++) {
+        const v = field[p];
+        const c = on.cmap ? rdbu((v + lim) / (2 * lim)) : jet((v - (-1.6)) / (2.2 + 1.6));  // jet: stretched to the data range, not centred
+        img.data[p * 4] = c[0]; img.data[p * 4 + 1] = c[1]; img.data[p * 4 + 2] = c[2]; img.data[p * 4 + 3] = 255;
+      }
+      const off = document.createElement('canvas'); off.width = GW; off.height = GH; off.getContext('2d').putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(off, pad, pad, mw, mh);
+      ctx.strokeStyle = '#444'; ctx.lineWidth = 1; ctx.strokeRect(pad, pad, mw, mh);
+
+      if (on.cbar) {
+        const x0 = pad + mw + 18 * k, bw = 18 * k, y0 = pad + 8 * k, bh = mh - 16 * k;
+        for (let i = 0; i < bh; i++) {
+          const t = 1 - i / bh, c = rdbuOrJet(t);
+          ctx.fillStyle = `rgb(${c.map(Math.round).join(',')})`; ctx.fillRect(x0, y0 + i, bw, 1.5);
+        }
+        ctx.strokeStyle = '#444'; ctx.strokeRect(x0, y0, bw, bh);
+        ctx.fillStyle = '#222'; ctx.font = `${fs}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        const lo = on.cmap ? -lim : -1.6, hi = on.cmap ? lim : 2.2;
+        [lo, (lo + hi) / 2, hi].forEach((v, j) => ctx.fillText(`${v > 0 ? '+' : ''}${v.toFixed(1)}`, x0 + bw + 5, y0 + bh - j * bh / 2));
+        ctx.save(); ctx.translate(w - 8 * k, y0 + bh / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('Anomaly (°C)', 0, 0); ctx.restore();
+      }
+    }
+    const rdbuOrJet = t => on.cmap ? rdbu(t) : jet(t);
+
+    function draw() {
+      const n = P.filter(p => on[p.id]).length;
+      $('scoreBar').style.width = `${100 * n / P.length}%`;
+      $('scoreTxt').textContent = n === P.length ? `All ${n} applied` : `${n} / ${P.length} applied`;
+      drawLine(); drawMap();
+    }
+
+    new ResizeObserver(draw).observe($('lineFig'));
+    draw();
+  })();
+  </script>
+</body>
+</html>

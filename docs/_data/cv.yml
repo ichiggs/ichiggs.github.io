@@ -1,0 +1,195 @@
+# CV content, rendered by about.html.
+# Each section has a list of entries. Entry fields (all optional except title):
+#   when:   date or range shown in the left column
+#   title:  main line
+#   org:    organisation / context line
+#   detail: a sentence or two (Markdown allowed, e.g. [links](https://...))
+#   links:  list of { label, url } shown as small buttons
+
+profile: >-
+  Computer scientist developing new AI, machine learning and computational methods for Earth system science
+  and dynamical systems. Rather than applying off-the-shelf tools, my work creates
+  methods built for the challenges of the Earth system, such as chaos, sparse observations and the need for
+  physically trustworthy explanations, across data assimilation, emulation and explainable AI.
+  Experienced in teaching through lecturing, demonstrating and running workshops, and keen to keep developing
+  as an engaging educator. Proactive, independent, and driven to contribute to both academic scholarship and
+  departmental development.
+
+glance:
+  - k: Role
+    v: Lecturer in Computer Science, University of Reading
+  - k: PhD
+    v: AI/ML for Earth Systems, University of Reading (2025)
+  - k: Focus
+    v: New AI theory &amp; methods for Earth system science
+
+sections:
+  - id: experience
+    title: Experience
+    entries:
+      - when: Current
+        title: Lecturer in Computer Science
+        org: University of Reading
+      - when: 2025 – 2026
+        title: Postdoctoral Research Associate
+        org: University of Reading
+        detail: >-
+          Reviewed and synthesised the explainable AI literature, identifying gaps where new methods are needed
+          for Earth science applications, and organised workshops to shape future directions in explainable AI.
+      - when: 2019 – 2020
+        title: Database Engineer
+        org: Commvault
+        detail: >-
+          Gathered requirements from across the business, then designed and implemented automated data solutions
+          using MSSQL and DBAmp.
+      - when: 2017 – 2018
+        title: Broadcast Engineer (industrial placement)
+        org: Evertz
+        detail: >-
+          Scripted system processes in Python and JavaScript, and designed, implemented and maintained workflows for
+          media asset and content processing.
+
+  - id: education
+    title: Education
+    entries:
+      - when: 2021 – 2025
+        title: PhD, AI/ML for Earth Systems
+        org: University of Reading, Department of Meteorology
+        detail: >-
+          Thesis: *Machine learning and complex network techniques to inform marine biogeochemistry modelling and
+          data assimilation*. Strong links with Plymouth Marine Laboratory (PML) and the National Centre for Earth
+          Observation (NCEO).
+      - when: 2015 – 2019
+        title: BSc Computer Science with Industrial Year, First Class
+        org: University of Reading
+        detail: >-
+          Dissertation: *Detection and analysis of land cover change in sequential satellite images using
+          convolutional neural networks*.
+
+  - id: research
+    title: Research
+    intro: >-
+      I develop machine learning, data assimilation and explainable AI methods for Earth system science. See the
+      [Research page](/research) for key papers with plain-language summaries.
+
+  - id: grants
+    title: Grants & Funding
+    entries:
+      - title: Small research grant, machine learning for solar wind forecasting
+        org: approx. £1.5k
+        detail: Funding to explore machine learning approaches for forecasting the solar wind, a key driver of space weather.
+
+  - id: teaching
+    title: Teaching
+    entries:
+      - when: 2026, 2027
+        title: MSc Big Data and Cloud Computing
+        org: University of Reading, Module lecturer
+        detail: >-
+          Core concepts and design principles behind big data management and large-scale distributed computing
+          platforms, alongside professional skills in documentation, project management and technical communication.
+      - when: 2025, 2026
+        title: Python Induction for MSc and PhD students in Meteorology
+        org: University of Reading, Course leader
+        detail: >-
+          A hands-on introduction to Python, NumPy and Matplotlib for incoming students without a computing background,
+          to get them ready to process, analyse and visualise large datasets.
+        links:
+          - label: 2026 materials
+            url: https://github.com/ichiggs/Met-Python-Induction-2026
+          - label: 2025 materials
+            url: https://github.com/ichiggs/Met-Python-Induction-2025
+      - when: 2023
+        title: Programming in Python for Data Science
+        org: University of Reading, Computer Science, Demonstrator
+        links:
+          - label: Module page
+            url: https://www.reading.ac.uk/modules/documents?acyear=2022%252f3&modcode=CS2PP22&schoolcode=MPS%7CMPS%20CS%7CMPS%20MATHST%7CMPS%20MATHST%20S%7CMPS%20MET
+      - when: 2022
+        title: Programming in C/C++
+        org: University of Reading, Computer Science, Demonstrator
+
+  - id: supervision
+    title: Supervision
+    entries:
+      - when: Current
+        title: PhD student (main supervisor)
+        org: Physics-informed generative approaches for dynamical system emulation
+      - when: Current
+        title: PhD student (co-supervisor)
+        org: Explainability methods for physics-informed neural networks
+      - title: Summer placement, Maria Dominic
+        org: Machine learning emulation of marine biogeochemistry
+    outro: >-
+      **Prospective PhD students:** I usually supervise through the University of Reading's funded PhD schemes. Have a
+      look at projects advertised through
+      [AFESP](https://research.reading.ac.uk/earth-system-prediction/phd-opportunities/),
+      [Crocus](https://crocus-dla.ac.uk),
+      [Mathematics for our Future Climate](https://reading.ac.uk/maths-and-stats/phd/mathematics-for-our-future-climate) and
+      [AI-INTERVENE](https://research.reading.ac.uk/ai-intervene/). Some of these projects are also listed on
+      [FindAPhD](https://www.findaphd.com/).
+
+  - id: events
+    title: Hackathons & Events
+    entries:
+      - when: Sep 2026
+        title: HAWC Hackathon
+        org: Organiser, with HAWC, the Hub for Applied Weather and Climate Research
+        links:
+          - label: About HAWC
+            url: https://ourresearch.reading.ac.uk/applied-weather-climate/
+      - when: May 2026
+        title: Elanco × UoR Computer Science Hackathon
+        org: Organiser, with the CS Department, CS Society and sponsor Elanco
+        detail: >-
+          A weekend remote hackathon: more than 40 students in 10 teams designed, built and pitched proof-of-concept
+          projects to a judging panel from Elanco, from a farm data pipeline for carbon-conscious decisions to a
+          pet-health platform built on a local LLM.
+        links:
+          - label: Summary on LinkedIn
+            url: https://lnkd.in/p/eif8BQgg
+      - when: Sep 2022
+        title: Joint DTP Conference (SCENARIO, NERC, SSPC)
+        org: Organiser
+
+  - id: talks-awards
+    title: Talks & Awards
+    compact: true
+    entries:
+      - when: 2026
+        title: EGU General Assembly, Vienna
+        org: Presenter, "Evaluating explainable AI methods for geoscientific regression"
+        links:
+          - label: Abstract
+            url: https://meetingorganizer.copernicus.org/EGU26/EGU26-23208.html
+      - when: 2025
+        title: Envision Racing (Formula E) visit, University of Reading Green Festival
+        org: Invited expert panellist
+        links:
+          - label: Event news
+            url: https://www.reading.ac.uk/news/2025/University-News/Formula-E-accelerates-climate-conversations-on-campus
+      - when: 2024
+        title: NCEO Conference
+        org: Keynote speaker
+      - when: 2024
+        title: infohackit Hackathon Design Challenge
+        org: 1st place
+      - when: 2023
+        title: Royal Meteorological Society event
+        org: Invited speaker
+      - when: 2023
+        title: Meteorology Quo Vadis presentation
+        org: Commendation
+      - when: 2018
+        title: National SatelLife Challenge
+        org: Best individual entry
+        links:
+          - label: UoR
+            url: https://www.reading.ac.uk/computer-science/undergraduate/undergraduate-stories/ieuan-higgs
+          - label: UK Gov
+            url: https://www.gov.uk/government/news/young-space-entrepreneurs-win-backing-from-industry-experts
+          - label: Local news
+            url: https://www.thisiswiltshire.co.uk/news/headlines/16158615.satellite-concept-helps-tech-whizz-win-7-500/
+      - when: 2016
+        title: Bullitt Group App Design Challenge
+        org: 1st place

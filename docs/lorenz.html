@@ -1,250 +1,342 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Lorenz Attractor Ensemble Demo</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lorenz '63 Demo – Dr. Ieuan Higgs</title>
+  <meta name="description" content="Interactive Lorenz '63 demo: chaos, ensemble forecasts, predictability and the physics' own sensitivities.">
 
-<!-- Shared site-wide theme (background, fonts, etc.) -->
-<link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
 
-<!-- Header styles (same as homepage header) -->
-<link rel="stylesheet" href="/assets/css/header.css">
-
-<!-- Math + polyfills -->
-
-<script id="MathJax-script" async
-  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
-</script>
-
-<!-- Page-specific styling -->
-<style>
-  /* Make sure content starts below fixed header */
-  .page-content {
-    padding-top: var(--header-h);
-    width: 100%;
-  }
-
-  /* Side-by-side layout */
-  .lorenz-layout {
-      display: flex;
-      gap: 32px;
-      width: 100%;
-      max-width: none;   /* remove any limit */
-      padding: 44px 40px; /* small padding on sides */
-      box-sizing: border-box;
-  }
-
-
-  .lorenz-left {
-    flex: 0 0 40%;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-  }
-
-  #lorenz-header {
-    margin-bottom: 16px;
-  }
-
-  #lorenz-header h1 {
-    font-size: 1.6rem;
-    margin-top: 0;
-  }
-
-  #buttons {
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    margin-top: 8px;
-  }
-
-  #buttons button {
-    padding: 8px 14px;
-    font-size: 1rem;
-    cursor: pointer;
-    border-radius: 6px;
-  }
-
-  .lorenz-right {
-    flex: 1 1 60%;
-    display: flex;
-    flex-direction: column;
-  }
-
-  #canvas-container {
-    flex: 1;
-    min-height: 500px;
-  }
-
-  canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-
-  #footer {
-    position: fixed;
-    bottom: 10px;
-    right: 10px;
-    background: rgba(0,0,0,0.4);
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 0.9em;
-  }
-
-  /* Stack on small screens */
-  @media (max-width: 900px) {
-    .lorenz-layout {
-      flex-direction: column;
-    }
-    .lorenz-left, .lorenz-right {
-      flex: 1 1 auto;
-    }
-    #buttons {
-      justify-content: flex-start;
-    }
-  }
-</style>
+  <style>
+    .eqs { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.05rem; line-height: 1.8; margin: 0 0 0.6rem; color: #fff; }
+    .eqs i { font-style: italic; }
+    .view-wrap { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #0b1a35, #04070e 75%); }
+    #view { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    #view:active { cursor: grabbing; }
+    .view-hint { position: absolute; left: 12px; bottom: 10px; font-size: 0.8rem; color: rgba(217,226,255,0.55); pointer-events: none; }
+    .view-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+    .view-tools .btn { padding: 5px 10px; font-size: 0.8rem; background: rgba(8,12,20,0.7); }
+    #spread { width: 100%; height: 150px; display: block; }
+    .jac { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 4px; font-size: 0.8rem; align-items: center; }
+    .jac .h { text-align: center; color: rgba(217,226,255,0.6); font-family: "Cambria Math", Georgia, serif; font-style: italic; }
+    .jac .cell { text-align: center; padding: 8px 0; border-radius: 6px; font-variant-numeric: tabular-nums; color: #fff; transition: background .15s; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    @media (max-width: 1100px) { .row2 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .view-hint { display: none; } .view-wrap { aspect-ratio: 1 / 1; } }
+  </style>
 </head>
 
 <body>
+  <div id="header-container"></div>
 
-<!-- Header gets injected here from /header.html -->
-<div id="header-container"></div>
+  <main class="page-content demo">
+    <h1>Chaos and predictability: the Lorenz '63 system</h1>
+    <p class="demo-sub">
+      Three simple equations, first written down by Edward Lorenz as a cartoon of atmospheric convection, already
+      behave chaotically: two almost identical starting points end up in completely different places. Weather
+      forecasters deal with this by running an <b>ensemble</b> of slightly different forecasts and watching how
+      quickly they spread apart.
+    </p>
 
-<div class="page-content">
-  <div class="lorenz-layout">
+    <aside class="note">
+      <strong>How this connects to my research</strong>
+      Lorenz '63 is the test bed in
+      <a href="/research#xai">Explainable AI for Geoscientific Regression</a>. Because its equations are known exactly,
+      you can work out the physics' own sensitivities (shown live below) and use them as a reference when checking what
+      explainable AI methods say about a neural-network emulator. This page shows that idea. It is not the paper's
+      method or results.
+    </aside>
 
-    <!-- LEFT: text + buttons -->
-    <div class="lorenz-left">
-      <div id="lorenz-header">
-        <h1>Computational Chaos:<br>The Lorenz '63 Attractor</h1>
-        <p>The Lorenz system is a set of simple equations that can create surprisingly complex and unpredictable patterns:</p>
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>The equations</h2>
+          <div class="eqs">
+            d<i>x</i>/d<i>t</i> = <i>σ</i>(<i>y</i> − <i>x</i>)<br>
+            d<i>y</i>/d<i>t</i> = <i>x</i>(<i>ρ</i> − <i>z</i>) − <i>y</i><br>
+            d<i>z</i>/d<i>t</i> = <i>xy</i> − <i>βz</i>
+          </div>
+          <div class="control">
+            <label for="sigma">σ (Prandtl number) <output id="sigmaOut"></output></label>
+            <input type="range" id="sigma" min="1" max="20" step="0.1" value="10">
+          </div>
+          <div class="control">
+            <label for="rho">ρ (heating) <output id="rhoOut"></output></label>
+            <input type="range" id="rho" min="0.5" max="50" step="0.1" value="28">
+          </div>
+          <div class="control">
+            <label for="beta">β (geometry) <output id="betaOut"></output></label>
+            <input type="range" id="beta" min="0.5" max="5" step="0.01" value="2.67">
+          </div>
+          <p style="font-size:0.85rem;color:rgba(217,226,255,0.6)">Try ρ below about 24.7: the chaos disappears and every member settles onto a fixed point.</p>
+          <button class="btn secondary" id="classicBtn">Classic values</button>
+        </div>
 
-        <p>
-          $$\begin{aligned}
-          \dot{x} &= \sigma (y - x) \\
-          \dot{y} &= x(\rho - z) - y \\
-          \dot{z} &= xy - \beta z
-          \end{aligned}$$
-        </p>
-
-        <p>Tiny differences in where you start can lead to wildly different results – the “butterfly effect.”</p>
-
-        <p><b>Reset</b> to see how small changes grow into chaos!</p>
+        <div class="panel">
+          <h2>Ensemble forecast</h2>
+          <div class="control">
+            <label for="eps">Initial uncertainty <output id="epsOut"></output></label>
+            <input type="range" id="eps" min="-6" max="0" step="0.5" value="-3">
+          </div>
+          <div class="control">
+            <label for="members">Ensemble members <output id="membersOut"></output></label>
+            <input type="range" id="members" min="2" max="60" step="1" value="30">
+          </div>
+          <div class="control">
+            <label for="speed">Speed <output id="speedOut"></output></label>
+            <input type="range" id="speed" min="-3" max="2" step="1" value="0">
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="launchBtn">Launch new ensemble</button>
+          </div>
+        </div>
       </div>
 
-      <div id="buttons">
-        <button id="resetBtn">Reset</button>
-        <button id="rotateBtn">Rotate</button>
+      <div class="demo-visual">
+        <div class="panel">
+          <div class="view-wrap">
+            <canvas id="view"></canvas>
+            <div class="view-tools">
+              <button class="btn" id="spinBtn" aria-pressed="true">Auto-rotate: on</button>
+              <button class="btn" id="pauseBtn" aria-pressed="false">Pause</button>
+            </div>
+            <div class="view-hint">Drag to rotate · click to launch an ensemble from the leader (white dot)</div>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="panel">
+            <h2>How fast do the members spread?</h2>
+            <canvas id="spread"></canvas>
+            <div class="stats" style="margin-top:0.6rem">
+              <div class="stat"><div class="k">Time since launch</div><div class="v" id="tNow">0.0</div></div>
+              <div class="stat"><div class="k">Forecast useful for</div><div class="v" id="tLost">–</div></div>
+            </div>
+            <p style="font-size:0.82rem;color:rgba(217,226,255,0.6);margin:0.6rem 0 0">
+              Spread on a log scale. A straight climb means errors grow exponentially, the signature of chaos. Make the
+              initial uncertainty 1000× smaller and you only gain a few extra time units: that is why weather forecasts
+              have a horizon.
+            </p>
+          </div>
+
+          <div class="panel">
+            <h2>The physics' own sensitivity, right now</h2>
+            <div class="jac" id="jac"></div>
+            <p style="font-size:0.82rem;color:rgba(217,226,255,0.6);margin:0.6rem 0 0">
+              Each cell shows how strongly the rate of change of one variable (row) responds to a small nudge in another
+              (column), at the leader's current position (the Jacobian). Orange is a positive response and blue is
+              negative. Watch the bottom-left and middle-right cells flip as the leader swaps between the two "wings":
+              what matters depends on where you are.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
+  </main>
 
-    <!-- RIGHT: canvas animation -->
-    <div class="lorenz-right">
-      <div id="canvas-container">
-        <canvas id="canvas"></canvas>
-      </div>
-    </div>
-
-  </div>
-
-  <div id="footer">Created by Dr. Ieuan Higgs (UoR:CS)</div>
-</div><!-- /page-content -->
-
-<!-- Lorenz JS (unchanged except layout-agnostic sizing) -->
-<script>
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-
-function resizeCanvas() {
-    canvas.width = canvas.parentElement.clientWidth;
-    canvas.height = canvas.parentElement.clientHeight;
-}
-window.addEventListener('resize', resizeCanvas);
-resizeCanvas();
-
-const sigma = 10, rho = 28, beta = 8/3, dt = 0.01;
-const numMembers = 20, tailLength = 50;
-const members = [];
-
-for (let i = 0; i < numMembers; i++) {
-    members.push({
-        x: Math.random() * 10 - 5,
-        y: Math.random() * 10 - 5,
-        z: Math.random() * 10 - 5,
-        tail: []
-    });
-}
-
-function lorenzStep(m) {
-    const dx = sigma * (m.y - m.x) * dt;
-    const dy = (m.x * (rho - m.z) - m.y) * dt;
-    const dz = (m.x * m.y - beta * m.z) * dt;
-    m.x += dx; m.y += dy; m.z += dz;
-
-    m.tail.push({x: m.x, y: m.y, z: m.z});
-    if (m.tail.length > tailLength) m.tail.shift();
-}
-
-let rotate = false, angle = 0;
-document.getElementById('rotateBtn').onclick = () => rotate = !rotate;
-
-document.getElementById('resetBtn').onclick = () => {
-    const leader = members[0], epsilon = 0.05;
-    for (let i = 1; i < numMembers; i++) {
-        members[i].x = leader.x + (Math.random()*2 - 1)*epsilon;
-        members[i].y = leader.y + (Math.random()*2 - 1)*epsilon;
-        members[i].z = leader.z + (Math.random()*2 - 1)*epsilon;
-        members[i].tail = [...leader.tail];
-    }
-};
-
-function project(x, y, z) {
-    const s = 9;
-    if (rotate) {
-        const c = Math.cos(angle), sA = Math.sin(angle);
-        const xr = x * c - y * sA;
-        const yr = x * sA + y * c;
-        return {
-          x: canvas.width / 2 + 1.5 * s * xr,
-          y: canvas.height * 0.8 - s * z + s * 10
-        };
-    }
-    return {
-      x: canvas.width / 2 + 1.5 * s * x,
-      y: canvas.height * 0.8 - s * z + s * 10
-    };
-}
-
-function animate() {
-    ctx.fillStyle = 'rgba(0,0,0,0.1)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    if (rotate) angle += 0.005;
-
-    members.forEach((m, idx) => {
-        lorenzStep(m);
-
-        ctx.beginPath();
-        m.tail.forEach((p, i) => {
-            const q = project(p.x, p.y, p.z);
-            if (i === 0) ctx.moveTo(q.x, q.y);
-            else ctx.lineTo(q.x, q.y);
-        });
-
-        ctx.strokeStyle = `hsl(${(idx/numMembers)*360}, 100%, 50%)`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-    });
-
-    requestAnimationFrame(animate);
-}
-animate();
-</script>
-
-  <!-- Shared header + dropdown -->
   <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    const DT = 0.005, TRAIL = 220, T_MAX = 25, LOST = 5;
+    const P = { sigma: 10, rho: 28, beta: 8 / 3 };
 
+    function deriv([x, y, z]) { return [P.sigma * (y - x), x * (P.rho - z) - y, x * y - P.beta * z]; }
+    function rk4(s) {
+      const a = deriv(s);
+      const b = deriv(s.map((v, i) => v + DT / 2 * a[i]));
+      const c = deriv(s.map((v, i) => v + DT / 2 * b[i]));
+      const d = deriv(s.map((v, i) => v + DT * c[i]));
+      return s.map((v, i) => v + DT / 6 * (a[i] + 2 * b[i] + 2 * c[i] + d[i]));
+    }
+
+    // ---------- state ----------
+    let leader = [1, 1, 20], members = [], tLaunch = 0, spreadHist = [], lostAt = null, ghost = [];
+    let yaw = 0.6, pitch = 0.35, autoSpin = true, paused = false;
+
+    function computeGhost() {
+      let s = [1, 1, 20];
+      for (let i = 0; i < 2000; i++) s = rk4(s);
+      ghost = [];
+      for (let i = 0; i < 16000; i++) { s = rk4(s); if (i % 2 === 0) ghost.push(s); }
+    }
+
+    function launch() {
+      const eps = Math.pow(10, +$('eps').value), n = +$('members').value;
+      members = Array.from({ length: n }, (_, k) => {
+        const dir = k === 0 ? [0, 0, 0] : [Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5];
+        const norm = Math.hypot(...dir) || 1;
+        const s = leader.map((v, i) => v + (k === 0 ? 0 : eps * dir[i] / norm));
+        return { s, trail: [] };
+      });
+      tLaunch = 0; spreadHist = []; lostAt = null;
+    }
+
+    function spread() {
+      const n = members.length, m = [0, 0, 0];
+      members.forEach(({ s }) => s.forEach((v, i) => m[i] += v / n));
+      let acc = 0; members.forEach(({ s }) => s.forEach((v, i) => acc += (v - m[i]) ** 2));
+      return Math.sqrt(acc / Math.max(1, n - 1));
+    }
+
+    // ---------- 3D view ----------
+    const cv = $('view'), ctx = cv.getContext('2d');
+    let W = 0, H = 0;
+    function resize() {
+      const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+      W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function project([x, y, z]) {
+      const cz = Math.max(P.rho - 1, 1);           // centre the attractor vertically
+      const X = x, Y = y, Z = z - cz;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x1 = X * cy - Y * sy, y1 = X * sy + Y * cy;
+      const y2 = y1 * sp + Z * cp;                  // screen up
+      const scale = Math.min(W, H) / (2.6 * Math.max(22, P.rho * 0.9));
+      return [W / 2 + x1 * scale, H / 2 - y2 * scale];
+    }
+
+    function drawView() {
+      ctx.clearRect(0, 0, W, H);
+      // ghost attractor
+      ctx.strokeStyle = 'rgba(143,180,255,0.07)'; ctx.lineWidth = 1; ctx.beginPath();
+      ghost.forEach((p, i) => { const [a, b] = project(p); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+      ctx.stroke();
+      // members
+      const n = members.length;
+      members.forEach((m, k) => {
+        if (m.trail.length < 2) return;
+        const hue = 180 + (k / Math.max(1, n - 1)) * 160;
+        ctx.lineWidth = k === 0 ? 2.4 : 1.4;
+        ctx.lineJoin = 'round';
+        // Draw the trail in a few chunks of increasing opacity (fading tail, cheap to draw)
+        const pts = m.trail.map(project), CH = 8, len = pts.length;
+        for (let c = 0; c < CH; c++) {
+          const i0 = Math.floor(c * (len - 1) / CH), i1 = Math.floor((c + 1) * (len - 1) / CH);
+          const alpha = (c + 1) / CH;
+          ctx.strokeStyle = k === 0 ? `rgba(255,255,255,${alpha})` : `hsla(${hue},85%,65%,${0.8 * alpha})`;
+          ctx.beginPath(); ctx.moveTo(pts[i0][0], pts[i0][1]);
+          for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.stroke();
+        }
+        const [hx, hy] = project(m.s);
+        ctx.fillStyle = k === 0 ? '#fff' : `hsl(${hue},85%,65%)`;
+        ctx.beginPath(); ctx.arc(hx, hy, k === 0 ? 4.5 : 2.5, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // ---------- spread plot ----------
+    const sp = $('spread'), sctx = sp.getContext('2d');
+    function drawSpread() {
+      const dpr = window.devicePixelRatio || 1, r = sp.getBoundingClientRect(), w = r.width, h = r.height;
+      sp.width = w * dpr; sp.height = h * dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const L = 34, B = 18, lo = -6.5, hi = 1.8;
+      const X = t => L + (t / T_MAX) * (w - L - 6), Y = v => (h - B) - (v - lo) / (hi - lo) * (h - B - 6);
+      sctx.font = '11px system-ui, sans-serif'; sctx.fillStyle = 'rgba(217,226,255,0.55)';
+      sctx.strokeStyle = 'rgba(255,255,255,0.07)'; sctx.lineWidth = 1;
+      for (let e = -6; e <= 1; e += 2) { sctx.beginPath(); sctx.moveTo(L, Y(e)); sctx.lineTo(w - 6, Y(e)); sctx.stroke(); sctx.fillText(`1e${e}`, 2, Y(e) + 4); }
+      for (let t = 0; t <= T_MAX; t += 5) sctx.fillText(t, X(t) - 3, h - 4);
+      // "useful" threshold
+      sctx.strokeStyle = 'rgba(255,224,138,0.5)'; sctx.setLineDash([4, 4]);
+      sctx.beginPath(); sctx.moveTo(L, Y(Math.log10(LOST))); sctx.lineTo(w - 6, Y(Math.log10(LOST))); sctx.stroke(); sctx.setLineDash([]);
+      sctx.fillStyle = 'rgba(255,224,138,0.7)'; sctx.fillText('forecast no longer useful', L + 4, Y(Math.log10(LOST)) - 4);
+      // curve
+      sctx.strokeStyle = '#7fe0ec'; sctx.lineWidth = 2; sctx.beginPath();
+      spreadHist.forEach(([t, v], i) => { const a = X(t), b = Y(Math.max(lo, Math.log10(Math.max(v, 1e-9)))); i ? sctx.lineTo(a, b) : sctx.moveTo(a, b); });
+      sctx.stroke();
+    }
+
+    // ---------- Jacobian panel ----------
+    const jacEl = $('jac'), names = ['x', 'y', 'z'];
+    jacEl.innerHTML = '<div></div>' + names.map(n => `<div class="h">∂/∂${n}</div>`).join('') +
+      names.map((n, r) => `<div class="h">d${n}/dt</div>` + names.map((_, c) => `<div class="cell" id="j${r}${c}"></div>`).join('')).join('');
+    function drawJac() {
+      const [x, y, z] = members.length ? members[0].s : leader;
+      const J = [[-P.sigma, P.sigma, 0], [P.rho - z, -1, -x], [y, x, -P.beta]];
+      J.forEach((row, r) => row.forEach((v, c) => {
+        const el = $(`j${r}${c}`), a = Math.min(1, Math.abs(v) / 30);
+        el.textContent = v.toFixed(1);
+        el.style.background = v >= 0 ? `rgba(255,150,80,${0.1 + 0.6 * a})` : `rgba(110,150,255,${0.1 + 0.6 * a})`;
+      }));
+    }
+
+    // ---------- loop ----------
+    let frame = 0, stepAcc = 0, stepCount = 0;
+    const STEPS_AT_1X = 8; // integration steps per frame at 1× speed
+    function tick() {
+      if (!paused) {
+        // Speed slider is a power of two (0.125× … 4×); fractional speeds accumulate across frames
+        stepAcc += STEPS_AT_1X * Math.pow(2, +$('speed').value);
+        const steps = Math.floor(stepAcc);
+        stepAcc -= steps;
+        for (let k = 0; k < steps; k++) {
+          const keep = ++stepCount % 2 === 0;
+          members.forEach(m => {
+            m.s = rk4(m.s);
+            if (keep) { m.trail.push(m.s); if (m.trail.length > TRAIL) m.trail.shift(); }
+          });
+          tLaunch += DT;
+        }
+        leader = members[0].s;
+        const sd = spread();
+        if (tLaunch <= T_MAX) spreadHist.push([tLaunch, sd]);
+        if (lostAt === null && sd > LOST) lostAt = tLaunch;
+        if (autoSpin) yaw += 0.003;
+        $('tNow').textContent = tLaunch.toFixed(1);
+        $('tLost').textContent = lostAt !== null ? `${lostAt.toFixed(1)} time units` : (tLaunch > T_MAX ? `> ${T_MAX}` : '…');
+        if (frame++ % 3 === 0) { drawSpread(); drawJac(); }
+      } else if (autoSpin) { yaw += 0.003; }
+      drawView();
+      requestAnimationFrame(tick);
+    }
+
+    // ---------- interaction ----------
+    let drag = null;
+    cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch, moved: false }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.hypot(dx, dy) > 4) drag.moved = true;
+      yaw = drag.yaw + dx * 0.008; pitch = Math.max(-1.5, Math.min(1.5, drag.pitch + dy * 0.008));
+    });
+    cv.addEventListener('pointerup', () => { if (drag && !drag.moved) launch(); drag = null; });
+
+    const fmt = { sigma: v => (+v).toFixed(1), rho: v => (+v).toFixed(1), beta: v => (+v).toFixed(2),
+                  eps: v => `10^${v}`, members: v => v, speed: v => `${Math.pow(2, +v)}×` };
+    Object.keys(fmt).forEach(id => {
+      const el = $(id), out = $(id + 'Out');
+      const sync = () => { out.textContent = fmt[id](el.value); };
+      el.addEventListener('input', sync); sync();
+    });
+    let ghostTimer = null;
+    ['sigma', 'rho', 'beta'].forEach(id => $(id).addEventListener('input', () => {
+      P[id] = +$(id).value;
+      clearTimeout(ghostTimer); ghostTimer = setTimeout(computeGhost, 120);
+    }));
+    $('members').addEventListener('change', launch);
+    $('eps').addEventListener('change', launch);
+    $('launchBtn').addEventListener('click', launch);
+    $('classicBtn').addEventListener('click', () => {
+      [['sigma', 10], ['rho', 28], ['beta', 2.67]].forEach(([id, v]) => { $(id).value = v; $(id).dispatchEvent(new Event('input')); });
+      P.beta = 8 / 3; leader = [1, 1, 20]; launch();
+    });
+    $('spinBtn').addEventListener('click', () => {
+      autoSpin = !autoSpin; $('spinBtn').textContent = `Auto-rotate: ${autoSpin ? 'on' : 'off'}`; $('spinBtn').setAttribute('aria-pressed', autoSpin);
+    });
+    $('pauseBtn').addEventListener('click', () => {
+      paused = !paused; $('pauseBtn').textContent = paused ? 'Play' : 'Pause'; $('pauseBtn').setAttribute('aria-pressed', paused);
+    });
+
+    new ResizeObserver(() => { resize(); drawSpread(); }).observe(cv);
+    // Warm up so the first ensemble starts on the attractor
+    for (let i = 0; i < 3000; i++) leader = rk4(leader);
+    computeGhost();
+    resize();
+    launch();
+    tick();
+  })();
+  </script>
 </body>
 </html>

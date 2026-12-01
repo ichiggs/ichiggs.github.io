@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Data Assimilation Demo – Dr. Ieuan Higgs</title>
+  <meta name="description" content="Interactive demo: how data assimilation updates unobserved parts of a plankton ecosystem model.">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+  <style>
+    .charts { display: grid; gap: 1rem; }
+    .chart-box { position: relative; height: 260px; }
+    .chart-title { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+    .chart-title h3 { margin: 0; font-size: 1rem; color: #fff; }
+    .chart-title span { font-size: 0.8rem; color: rgba(217,226,255,0.6); }
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    .compare-table th, .compare-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .compare-table th { color: rgba(217,226,255,0.6); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .05em; }
+    .compare-table td.num { font-variant-numeric: tabular-nums; }
+    .bar { height: 6px; border-radius: 3px; background: #8fb4ff; margin-top: 3px; }
+    @media (max-width: 600px) { .chart-box { height: 210px; } }
+  </style>
+</head>
+
+<body>
+  <div id="header-container"></div>
+
+  <main class="page-content demo">
+    <h1>Data assimilation: seeing the unseen</h1>
+    <p class="demo-sub">
+      A forecast model drifts away from reality, so we nudge it back with observations. But in the ocean we can
+      usually only observe <em>some</em> variables, like phytoplankton (from ocean colour), while others, like
+      zooplankton, go unobserved. This toy predator–prey ecosystem shows why it matters whether the
+      assimilation also updates the variables nobody can see.
+    </p>
+
+    <aside class="note">
+      <strong>An illustration of the idea, not the paper's results.</strong>
+      This is the core idea behind
+      <a href="/research#hybrid-da">Hybrid machine learning data assimilation for marine biogeochemistry</a>,
+      shrunk down to a two-variable toy. Here, a small ensemble supplies the link between observed and unobserved
+      variables. In the paper, machine learning learns those links instead, inside a far more complex 1D marine
+      biogeochemistry model of the North-West European Shelf. The model, numbers and errors on this page are
+      made up for teaching and do not reproduce anything from the paper.
+    </aside>
+
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>Assimilation scheme</h2>
+          <div class="segmented" id="modes">
+            <label><input type="radio" name="mode" value="none"> <span>Free run<small>No observations used: the model just drifts.</small></span></label>
+            <label><input type="radio" name="mode" value="obs"> <span>Update observed only<small>Phytoplankton corrected; zooplankton left alone.</small></span></label>
+            <label><input type="radio" name="mode" value="multi" checked> <span>Update everything<small>The ensemble's P–Z relationship also corrects zooplankton.</small></span></label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Observations</h2>
+          <div class="control">
+            <label for="noise">Observation error <output id="noiseOut"></output></label>
+            <input type="range" id="noise" min="0.05" max="0.8" step="0.05" value="0.15">
+          </div>
+          <div class="control">
+            <label for="interval">Time between observations <output id="intervalOut"></output></label>
+            <input type="range" id="interval" min="0.25" max="4" step="0.25" value="0.5">
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="runBtn">Run again</button>
+            <button class="btn secondary" id="compareBtn">Compare all three</button>
+            <button class="btn secondary" id="seedBtn">New ocean</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Error vs truth (RMSE)</h2>
+          <div class="stats">
+            <div class="stat"><div class="k">Phytoplankton</div><div class="v" id="rmseP">–</div></div>
+            <div class="stat"><div class="k">Zooplankton</div><div class="v" id="rmseZ">–</div></div>
+          </div>
+          <table class="compare-table" id="compare" hidden>
+            <thead><tr><th>Scheme</th><th>P error</th><th>Z error</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel demo-visual charts">
+        <div>
+          <div class="chart-title"><h3>Phytoplankton (observed)</h3><span>concentration</span></div>
+          <div class="chart-box"><canvas id="chartP"></canvas></div>
+        </div>
+        <div>
+          <div class="chart-title"><h3>Zooplankton (never observed)</h3><span>concentration</span></div>
+          <div class="chart-box"><canvas id="chartZ"></canvas></div>
+        </div>
+        <div class="legend">
+          <span style="--c:#ffffff">Truth</span>
+          <span style="--c:#7fe0ec">Forecast (ensemble mean)</span>
+          <span style="--c:rgba(127,224,236,0.25)">Ensemble spread</span>
+          <span style="--c:#ffb98a">Observations</span>
+        </div>
+        <p style="font-size:0.85rem;color:rgba(217,226,255,0.6);margin:0">
+          Model: dP/dt = aP − bPZ, dZ/dt = cPZ − dZ, with a 40-member ensemble Kalman filter. The forecast starts from a
+          wrong guess, and its zooplankton mortality is slightly wrong too, just like a real model. Hit <b>Compare all three</b>: with frequent observations, correcting phytoplankton alone throws the hidden zooplankton badly out of balance.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    // ---------- model ----------
+    const A = 1.0, B = 0.6, C = 0.5, D = 0.8;
+    const DT = 0.02, T_END = 40, N_ENS = 40, STEPS_PER_FRAME = 8, PLOT_EVERY = 5;
+
+    // The forecast model is imperfect: it underestimates zooplankton mortality
+    let D_MODEL = 0.6;
+    function rhs(p, z, d) { return [A*p - B*p*z, C*p*z - d*z]; }
+    function rk4(p, z, d = D) {
+      const k1 = rhs(p, z, d);
+      const k2 = rhs(p + DT/2*k1[0], z + DT/2*k1[1], d);
+      const k3 = rhs(p + DT/2*k2[0], z + DT/2*k2[1], d);
+      const k4 = rhs(p + DT*k3[0], z + DT*k3[1], d);
+      return [p + DT/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]), z + DT/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1])];
+    }
+
+    // Seeded RNG so the three schemes can be compared on the same truth and observations
+    function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    function gauss(rng) { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v); }
+
+    let seed = 7;
+
+    function simulate(mode, noise, interval) {
+      const rngTruth = mulberry32(seed), rngObs = mulberry32(seed * 31 + 1), rngEns = mulberry32(seed * 97 + 3);
+      let truth = [2.5 + rngTruth(), 0.8 + 0.6*rngTruth()];
+      // Wrong first guess: zooplankton badly overestimated
+      const guess = [truth[0] * (0.7 + 0.3*rngTruth()), truth[1] * 2.2 + 0.5];
+      let ens = Array.from({length: N_ENS}, () => [Math.max(0.05, guess[0] + 0.35*gauss(rngEns)), Math.max(0.05, guess[1] + 0.5*gauss(rngEns))]);
+
+      const out = { t: [], truthP: [], truthZ: [], meanP: [], meanZ: [], loP: [], hiP: [], loZ: [], hiZ: [], obs: [], sqP: 0, sqZ: 0, n: 0 };
+      const obsEvery = Math.round(interval / DT);
+      const steps = Math.round(T_END / DT);
+      const qStd = 0.015;
+
+      for (let s = 0; s <= steps; s++) {
+        const t = s * DT;
+        if (s > 0) {
+          truth = rk4(truth[0], truth[1]);
+          ens = ens.map(([p, z]) => {
+            const [pn, zn] = rk4(p, z, D_MODEL);
+            return [Math.max(0.01, pn * (1 + qStd*gauss(rngEns))), Math.max(0.01, zn * (1 + qStd*gauss(rngEns)))];
+          });
+        }
+
+        // --- analysis step (ensemble Kalman filter, perturbed observations, only P observed) ---
+        if (s > 0 && s % obsEvery === 0) {
+          const y = truth[0] + noise * gauss(rngObs);
+          out.obs.push({ x: t, y });
+          if (mode !== 'none') {
+            const mP = ens.reduce((a, e) => a + e[0], 0) / N_ENS;
+            const mZ = ens.reduce((a, e) => a + e[1], 0) / N_ENS;
+            const infl = 1.04;
+            ens = ens.map(([p, z]) => [mP + infl*(p - mP), mZ + infl*(z - mZ)]);
+            let vPP = 0, cZP = 0;
+            ens.forEach(([p, z]) => { vPP += (p - mP)**2; cZP += (z - mZ)*(p - mP); });
+            vPP /= (N_ENS - 1); cZP /= (N_ENS - 1);
+            const denom = vPP + noise*noise;
+            const kP = vPP / denom, kZ = cZP / denom;
+            ens = ens.map(([p, z]) => {
+              const innov = (y + noise*gauss(rngObs)) - p;
+              return [Math.max(0.01, p + kP*innov), mode === 'multi' ? Math.max(0.01, z + kZ*innov) : z];
+            });
+          }
+        }
+
+        const mP = ens.reduce((a, e) => a + e[0], 0) / N_ENS;
+        const mZ = ens.reduce((a, e) => a + e[1], 0) / N_ENS;
+        out.sqP += (mP - truth[0])**2; out.sqZ += (mZ - truth[1])**2; out.n++;
+
+        if (s % PLOT_EVERY === 0) {
+          const sdP = Math.sqrt(ens.reduce((a, e) => a + (e[0]-mP)**2, 0) / (N_ENS-1));
+          const sdZ = Math.sqrt(ens.reduce((a, e) => a + (e[1]-mZ)**2, 0) / (N_ENS-1));
+          out.t.push(t);
+          out.truthP.push(truth[0]); out.truthZ.push(truth[1]);
+          out.meanP.push(mP); out.meanZ.push(mZ);
+          out.loP.push(mP - sdP); out.hiP.push(mP + sdP);
+          out.loZ.push(mZ - sdZ); out.hiZ.push(mZ + sdZ);
+          out.rmseP = Math.sqrt(out.sqP / out.n); out.rmseZ = Math.sqrt(out.sqZ / out.n);
+          out.frames = out.frames || [];
+          out.frames.push({ i: out.t.length, nObs: out.obs.length, rmseP: out.rmseP, rmseZ: out.rmseZ });
+        }
+      }
+      return out;
+    }
+
+    // ---------- charts ----------
+    Chart.defaults.color = 'rgba(217,226,255,0.7)';
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial';
+    const grid = { color: 'rgba(255,255,255,0.06)' };
+
+    function makeChart(id, withObs) {
+      const datasets = [
+        { label: 'spread-lo', data: [], borderWidth: 0, pointRadius: 0, fill: false },
+        { label: 'spread-hi', data: [], borderWidth: 0, pointRadius: 0, fill: '-1', backgroundColor: 'rgba(127,224,236,0.15)' },
+        { label: 'Truth', data: [], borderColor: '#ffffff', borderWidth: 1.6, borderDash: [5, 4], pointRadius: 0 },
+        { label: 'Forecast', data: [], borderColor: '#7fe0ec', borderWidth: 2.2, pointRadius: 0 },
+      ];
+      if (withObs) datasets.push({ type: 'scatter', label: 'Obs', data: [], pointRadius: 3.5, pointBackgroundColor: '#ffb98a', pointBorderWidth: 0 });
+      return new Chart(document.getElementById(id), {
+        type: 'line',
+        data: { datasets },
+        options: {
+          animation: false, responsive: true, maintainAspectRatio: false, parsing: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: {
+            x: { type: 'linear', min: 0, max: T_END, grid, title: { display: true, text: 'time' } },
+            y: { min: 0, suggestedMax: 5, grid }
+          }
+        }
+      });
+    }
+    const chartP = makeChart('chartP', true), chartZ = makeChart('chartZ', false);
+
+    // ---------- UI ----------
+    const $ = id => document.getElementById(id);
+    const noiseEl = $('noise'), intervalEl = $('interval');
+    const mode = () => document.querySelector('input[name=mode]:checked').value;
+    const syncLabels = () => { $('noiseOut').textContent = (+noiseEl.value).toFixed(2); $('intervalOut').textContent = (+intervalEl.value).toFixed(2); };
+
+    let anim = null;
+    function play(res) {
+      cancelAnimationFrame(anim);
+      const pts = (ys) => res.t.map((x, i) => ({ x, y: ys[i] }));
+      const all = { loP: pts(res.loP), hiP: pts(res.hiP), tP: pts(res.truthP), mP: pts(res.meanP),
+                    loZ: pts(res.loZ), hiZ: pts(res.hiZ), tZ: pts(res.truthZ), mZ: pts(res.meanZ) };
+      const yMax = Math.max(4, ...res.truthP, ...res.truthZ) * 1.15;
+      chartP.options.scales.y.max = chartZ.options.scales.y.max = Math.ceil(yMax);
+      let f = 0;
+      const per = Math.max(1, Math.round(STEPS_PER_FRAME / PLOT_EVERY * 2));
+      const step = () => {
+        f = Math.min(res.frames.length - 1, f + per);
+        const fr = res.frames[f], n = fr.i;
+        const ds = chartP.data.datasets;
+        ds[0].data = all.loP.slice(0, n); ds[1].data = all.hiP.slice(0, n); ds[2].data = all.tP.slice(0, n); ds[3].data = all.mP.slice(0, n);
+        ds[4].data = res.obs.slice(0, fr.nObs);
+        const dz = chartZ.data.datasets;
+        dz[0].data = all.loZ.slice(0, n); dz[1].data = all.hiZ.slice(0, n); dz[2].data = all.tZ.slice(0, n); dz[3].data = all.mZ.slice(0, n);
+        chartP.update('none'); chartZ.update('none');
+        $('rmseP').textContent = fr.rmseP.toFixed(2);
+        $('rmseZ').textContent = fr.rmseZ.toFixed(2);
+        if (f < res.frames.length - 1) anim = requestAnimationFrame(step);
+      };
+      step();
+    }
+
+    function run() { $('compare').hidden = true; play(simulate(mode(), +noiseEl.value, +intervalEl.value)); }
+
+    function compare() {
+      const names = { none: 'Free run', obs: 'Observed only', multi: 'Everything' };
+      const results = ['none', 'obs', 'multi'].map(m => ({ m, r: simulate(m, +noiseEl.value, +intervalEl.value) }));
+      const maxZ = Math.max(...results.map(x => x.r.rmseZ)), maxP = Math.max(...results.map(x => x.r.rmseP));
+      $('compare').querySelector('tbody').innerHTML = results.map(({ m, r }) => `
+        <tr><td>${names[m]}</td>
+            <td class="num">${r.rmseP.toFixed(2)}<div class="bar" style="width:${100*r.rmseP/maxP}%;background:#ffb98a"></div></td>
+            <td class="num">${r.rmseZ.toFixed(2)}<div class="bar" style="width:${100*r.rmseZ/maxZ}%"></div></td></tr>`).join('');
+      $('compare').hidden = false;
+      play(results.find(x => x.m === mode()).r);
+    }
+
+    document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', run));
+    noiseEl.addEventListener('input', syncLabels); intervalEl.addEventListener('input', syncLabels);
+    noiseEl.addEventListener('change', run); intervalEl.addEventListener('change', run);
+    $('runBtn').addEventListener('click', run);
+    $('compareBtn').addEventListener('click', compare);
+    $('seedBtn').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e6); run(); });
+
+    syncLabels();
+    run();
+  })();
+  </script>
+</body>
+</html>

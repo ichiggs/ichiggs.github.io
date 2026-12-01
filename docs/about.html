@@ -1,0 +1,92 @@
+---
+layout: site
+title: CV
+permalink: /about/
+main_class: cv
+description: CV of Dr Ieuan Higgs, Lecturer in Computer Science at the University of Reading.
+---
+{% assign cv = site.data.cv %}
+
+<div class="cv-layout">
+
+  <nav class="cv-nav" aria-label="CV sections">
+    <a href="#profile">Profile</a>
+    {% for s in cv.sections %}<a href="#{{ s.id }}">{{ s.title }}</a>{% endfor %}
+  </nav>
+
+  <div class="cv-body">
+
+    <section id="profile" class="cv-section cv-intro">
+      <h1>Curriculum Vitae</h1>
+      <p class="cv-profile">{{ cv.profile }}</p>
+
+      <dl class="cv-glance">
+        {% for g in cv.glance %}<div><dt>{{ g.k }}</dt><dd>{{ g.v }}</dd></div>{% endfor %}
+      </dl>
+
+      <div class="cv-links">
+        <a href="/research">Research &amp; papers</a>
+        <a href="https://scholar.google.com/citations?user=yYNEUSIAAAAJ&hl=en&oi=ao">Google Scholar</a>
+        <a href="https://www.researchgate.net/profile/Ieuan-Higgs">ResearchGate</a>
+        <a href="https://www.linkedin.com/in/ieuan-higgs/">LinkedIn</a>
+        <a href="https://github.com/{{ site.github_username }}">GitHub</a>
+      </div>
+    </section>
+
+    {% for s in cv.sections %}
+    <section id="{{ s.id }}" class="cv-section{% if s.compact %} compact{% endif %}">
+      <h2>{{ s.title }}</h2>
+      {% if s.intro %}<div class="cv-section-intro">{{ s.intro | markdownify }}</div>{% endif %}
+
+      {% if s.entries %}
+      <ol class="cv-entries">
+        {% for e in s.entries %}
+        <li class="cv-entry">
+          <div class="cv-when">{% if e.when %}<span{% if e.when == "Current" %} class="current"{% endif %}>{{ e.when }}</span>{% endif %}</div>
+          <div class="cv-what">
+            <h3>{{ e.title }}</h3>
+            {% if e.org %}<p class="cv-org">{{ e.org }}</p>{% endif %}
+            {% if e.detail %}<div class="cv-detail">{{ e.detail | markdownify }}</div>{% endif %}
+            {% if e.links %}
+            <div class="cv-entry-links">
+              {% for l in e.links %}<a href="{{ l.url }}">{{ l.label }}</a>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+      {% if s.outro %}<div class="cv-outro">{{ s.outro | markdownify }}</div>{% endif %}
+    </section>
+    {% endfor %}
+
+  </div>
+</div>
+
+<script>
+  // Highlight the section currently in view in the side navigation
+  (() => {
+    const links = [...document.querySelectorAll('.cv-nav a')];
+    const byId = Object.fromEntries(links.map(a => [a.getAttribute('href').slice(1), a]));
+    const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    let current = null;
+
+    function setActive(a) {
+      if (!a || a === current) return;
+      current = a;
+      links.forEach(l => l.classList.toggle('active', l === a));
+      // On small screens the nav is a horizontal strip: scroll only the strip, never the page
+      const nav = a.parentElement;
+      if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2, behavior: 'smooth' });
+    }
+
+    const io = new IntersectionObserver(entries => {
+      // The last short sections can never reach the trigger line, so the bottom of the page selects the final one
+      if (atBottom()) return setActive(links[links.length - 1]);
+      entries.forEach(en => { if (en.isIntersecting) setActive(byId[en.target.id]); });
+    }, { rootMargin: '-35% 0px -60% 0px' });
+    document.querySelectorAll('.cv-section').forEach(s => io.observe(s));
+    window.addEventListener('scroll', () => { if (atBottom()) setActive(links[links.length - 1]); }, { passive: true });
+  })();
+</script>

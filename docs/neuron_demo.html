@@ -1,504 +1,321 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Neuron Demo</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Neuron Demo – Dr. Ieuan Higgs</title>
+  <meta name="description" content="Interactive demo: how a single artificial neuron turns inputs, weights and a bias into an output, and how it learns.">
 
-<!-- Shared site-wide theme (background, fonts, etc.) -->
-<link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 
-<!-- Header styles (same as homepage header) -->
-<link rel="stylesheet" href="/assets/css/header.css">
+  <style>
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+    .pair .control { margin-bottom: 0.7rem; }
+    .row-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .08em; color: rgba(217,226,255,0.5); margin: 0.3rem 0 0.4rem; }
+    .fn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
-<style>
-  /* *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    .diagram { width: 100%; height: auto; display: block; }
+    .diagram text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial; }
+    .flow { stroke-dasharray: 6 10; animation: flow linear infinite; }
+    @keyframes flow { to { stroke-dashoffset: -32; } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
 
-  :root {
-    --bg: #f5f4f0;
-    --surface: #ffffff;
-    --border: rgba(0,0,0,0.1);
-    --text: #1a1918;
-    --muted: #6b6a67;
-    --hint: #9e9d9a;
-    --purple-bg: #EEEDFE;
-    --purple-border: #534AB7;
-    --purple-text: #3C3489;
-    --teal-bg: #E1F5EE;
-    --teal-border: #0F6E56;
-    --teal-text: #085041;
-    --coral-bg: #FAECE7;
-    --coral-border: #993C1D;
-    --coral-text: #712B13;
-    --radius: 12px;
-    --radius-sm: 8px;
-  }
+    .out-big { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.6rem; }
+    .out-big .v { font-size: 2.4rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+    .out-big .eq { font-size: 0.95rem; color: rgba(217,226,255,0.7); font-variant-numeric: tabular-nums; }
 
+    .chart-box { position: relative; height: 240px; }
+    .contrib { display: grid; gap: 8px; }
+    .contrib-row { display: grid; grid-template-columns: 64px 1fr 56px; gap: 8px; align-items: center; font-size: 0.85rem; }
+    .contrib-row .lab { color: rgba(217,226,255,0.75); font-variant-numeric: tabular-nums; }
+    .contrib-row .num { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+    .track { position: relative; height: 12px; border-radius: 6px; background: rgba(255,255,255,0.04); }
+    .track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(217,226,255,0.25); }
+    .bar { position: absolute; top: 0; bottom: 0; border-radius: 6px; transition: left .15s, width .15s; }
+    .contrib-row.total { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px; }
 
-
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 2rem 1rem;
-  } */
-
-
-  /* Make sure content starts below fixed header */
-  .page-content {
-    padding-top: var(--header-h);
-    width: 100%;
-    max-width: none;
-    flex: 1;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #1a1918;
-      --surface: #242321;
-      --border: rgba(255,255,255,0.1);
-      --text: #e8e6e1;
-      --muted: #a0a09c;
-      --hint: #6b6a67;
-      --purple-bg: #26215C;
-      --purple-border: #AFA9EC;
-      --purple-text: #CECBF6;
-      --teal-bg: #04342C;
-      --teal-border: #5DCAA5;
-      --teal-text: #9FE1CB;
-      --coral-bg: #4A1B0C;
-      --coral-border: #F0997B;
-      --coral-text: #F5C4B3;
-    }
-  }
-
-
-  h1 {
-    font-size: 22px;
-    font-weight: 500;
-    margin-bottom: 0.25rem;
-  }
-
-  .subtitle {
-    font-size: 14px;
-    color: var(--muted);
-    text-align: center;
-    margin-bottom: 2rem;
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .card {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1rem 1.25rem;
-  }
-
-  .card-label {
-    font-size: 24px;
-    font-weight: 500;
-    letter-spacing: 0.07em;
-    color: var(--hint);
-    margin-bottom: 1rem;
-  }
-
-  .slider-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-
-  .slider-row:last-child { margin-bottom: 0; }
-
-  .slider-row label {
-    font-size: 24px;
-    color: var(--muted);
-    min-width: 52px;
-    font-family: 'Courier New', monospace;
-  }
-
-  .slider-row input[type=range] {
-    flex: 1;
-    accent-color: var(--purple-border);
-    cursor: pointer;
-  }
-
-  .slider-val {
-    font-size: 20px;
-    font-weight: 500;
-    min-width: 40px;
-    text-align: right;
-    font-family: 'Courier New', monospace;
-    color: var(--text);
-  }
-
-  select {
-    width: 100%;
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    border: 0.5px solid var(--border);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 14px;
-    cursor: pointer;
-    margin-top: 0.25rem;
-  }
-
-  .formula-box {
-    background: var(--bg);
-    border-radius: var(--radius-sm);
-    padding: 0.75rem 1rem;
-    margin-top: 1rem;
-    font-family: 'Courier New', monospace;
-    font-size: 18px;
-    color: var(--muted);
-    line-height: 1.6;
-  }
-
-  .formula-box span { color: var(--text); font-weight: 500; }
-
-  .output-card {
-    background: var(--surface);
-    border: 0.5px solid var(--border);
-    border-radius: var(--radius);
-    padding: 1.5rem 1.25rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    text-align: center;
-  }
-
-  .output-label { font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; color: var(--hint); }
-  .output-value { font-size: 48px; font-weight: 500; line-height: 1.1; color: var(--text); }
-  .output-detail { font-size: 18px; color: var(--muted); font-family: 'Courier New', monospace; margin-top: 4px; }
-
-  .neuron-svg-wrap {
-    width: 100%;
-    overflow: visible;
-  }
-
-  .chart-wrap {
-    position: relative;
-    width: 100%;
-    height: 220px;
-  }
-
-  .full-card { margin-bottom: 1rem; }
-
-  @media (max-width: 600px) {
-    body { padding: 1rem 0.75rem; }
-    .output-value { font-size: 36px; }
-  }
-
-  .visuals-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .neuron-svg-wrap {
-    width: 100%;
-    height: 320px;
-  }
-
-  .chart-wrap {
-    position: relative;
-    width: 100%;
-    height: 320px;
-  }
-
-  @media (max-width: 900px) {
-    .visuals-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-</style>
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+    @media (max-width: 1100px) { .row2 { grid-template-columns: 1fr; } }
+    .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: rgba(217,226,255,0.75); cursor: pointer; }
+    .toggle input { accent-color: #ffe08a; }
+  </style>
 </head>
+
 <body>
+  <div id="header-container"></div>
 
-<div id="header-container"></div>
+  <main class="page-content demo">
+    <h1>Inside a single neuron</h1>
+    <p class="demo-sub">
+      Every neural network, from weather emulators to chatbots, is built from this one small unit. It multiplies each
+      input by a <b>weight</b>, adds them up with a <b>bias</b> to get <i>z</i>, then passes <i>z</i> through an
+      <b>activation function</b> φ to produce its output <i>y</i>. Move the sliders to see each step, then let it learn.
+    </p>
 
-<div class="page-content">
-  
-  <p class="subtitle">Adjust inputs, weights, bias and activation function to see how a neuron computes its output.</p>
-  
-  <div class="grid">
-    <div class="card">
-      <p class="card-label">INPUTS</p>
-      <div class="slider-row"><label>x₁</label><input type="range" id="x1" min="-3" max="3" step="0.1" value="1"><span class="slider-val" id="x1v">1.0</span></div>
-      <div class="slider-row"><label>x₂</label><input type="range" id="x2" min="-3" max="3" step="0.1" value="0.5"><span class="slider-val" id="x2v">0.5</span></div>
-      <div class="slider-row"><label>x₃</label><input type="range" id="x3" min="-3" max="3" step="0.1" value="-1"><span class="slider-val" id="x3v">-1.0</span></div>
-    </div>
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>Inputs and weights</h2>
+          <div class="pair">
+            <div><p class="row-label">Inputs x</p></div>
+            <div><p class="row-label">Weights w</p></div>
+          </div>
+          <div class="pair" id="pairs"></div>
+          <div class="control">
+            <label for="b">Bias b <output id="bOut"></output></label>
+            <input type="range" id="b" min="-3" max="3" step="any" value="0">
+          </div>
+          <div class="btn-row">
+            <button class="btn secondary" id="randBtn">Randomise</button>
+            <button class="btn secondary" id="resetBtn">Reset</button>
+          </div>
+        </div>
 
-    <div class="card">
-      <p class="card-label">WEIGHTS &amp; BIAS</p>
-      <div class="slider-row"><label>w₁</label><input type="range" id="w1" min="-3" max="3" step="0.1" value="1"><span class="slider-val" id="w1v">1.0</span></div>
-      <div class="slider-row"><label>w₂</label><input type="range" id="w2" min="-3" max="3" step="0.1" value="0.5"><span class="slider-val" id="w2v">0.5</span></div>
-      <div class="slider-row"><label>w₃</label><input type="range" id="w3" min="-3" max="3" step="0.1" value="-0.5"><span class="slider-val" id="w3v">-0.5</span></div>
-      <div class="slider-row"><label>b</label><input type="range" id="bias" min="-3" max="3" step="0.1" value="0"><span class="slider-val" id="biasv">0.0</span></div>
-    </div>
+        <div class="panel">
+          <h2>Activation function φ</h2>
+          <div class="fn-chips" role="group" aria-label="Activation function">
+            <button type="button" class="chip active" data-fn="sigmoid">Sigmoid</button>
+            <button type="button" class="chip" data-fn="tanh">Tanh</button>
+            <button type="button" class="chip" data-fn="relu">ReLU</button>
+            <button type="button" class="chip" data-fn="leaky">Leaky ReLU</button>
+            <button type="button" class="chip" data-fn="linear">Linear</button>
+          </div>
+          <p id="fnDesc" style="font-size:0.88rem;color:rgba(217,226,255,0.7);margin:0.8rem 0 0"></p>
+        </div>
+      </div>
 
-    <div class="card">
-      <p class="card-label">ACTIVATION FUNCTION φ</p>
-      <select id="activation">
-        <option value="sigmoid">Sigmoid &mdash; 1 / (1 + e^-z)</option>
-        <option value="relu">ReLU &mdash; max(0, z)</option>
-        <option value="tanh">Tanh &mdash; tanh(z)</option>
-        <option value="leaky">Leaky ReLU &mdash; max(0.1z, z)</option>
-        <option value="linear">Linear &mdash; z (no activation)</option>
-      </select>
+      <div class="demo-visual">
+        <div class="panel">
+          <svg class="diagram" id="diagram" viewBox="0 0 640 300" role="img" aria-label="Neuron diagram: three inputs flow along weighted links into a summation node, then through the activation to the output"></svg>
+          <div class="out-big">
+            <span class="v" id="yBig">–</span>
+            <span class="eq" id="yEq"></span>
+          </div>
+        </div>
 
-      <div class="formula-box">
-        z = w₁x₁ + w₂x₂ + w₃x₃ + b<br>
-        z = <span id="z-formula">1.75</span><br>
-        y = φ(z) = <span id="y-formula">0.8519</span>
+        <div class="row2">
+          <div class="panel">
+            <h2>Activation curve</h2>
+            <div class="chart-box"><canvas id="actChart"></canvas></div>
+            <label class="toggle" style="margin-top:0.5rem"><input type="checkbox" id="showGrad"> Show slope (how sensitive y is to z)</label>
+          </div>
+
+          <div class="panel">
+            <h2>Where does z come from?</h2>
+            <div class="contrib" id="contrib"></div>
+            <p style="font-size:0.82rem;color:rgba(217,226,255,0.6);margin:0.8rem 0 0">
+              Each bar is one input's contribution, w × x. Splitting a prediction into contributions like this is the
+              simplest form of <a href="/research#xai">explainable AI</a>; for a deep network it gets much harder.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:1rem">
+          <h2>Let it learn</h2>
+          <div class="control">
+            <label for="target">Target output <output id="targetOut"></output></label>
+            <input type="range" id="target" min="-1" max="1" step="0.05" value="0.2">
+          </div>
+          <div class="btn-row" style="align-items:center">
+            <button class="btn" id="trainBtn">▶ Train</button>
+            <button class="btn secondary" id="stepBtn">One step</button>
+            <span id="lossOut" style="font-size:0.9rem;color:rgba(217,226,255,0.75);font-variant-numeric:tabular-nums"></span>
+          </div>
+          <p style="font-size:0.82rem;color:rgba(217,226,255,0.6);margin:0.8rem 0 0">
+            Training nudges every weight and the bias a little way downhill on the error (gradient descent), just as a
+            full network learns, only with millions of weights instead of four. Try ReLU with a negative <i>z</i>: the
+            slope is zero, so it cannot learn. That is a "dead neuron".
+          </p>
+        </div>
       </div>
     </div>
+  </main>
 
-    <div class="output-card">
-      <div class="output-label">Output y</div>
-      <div class="output-value" id="out-num">0.8519</div>
-      <div class="output-detail" id="out-detail">φ(1.750) = 0.8519</div>
-    </div>
-  </div>
+  <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    const DEFAULTS = { x: [1, 0.5, -1], w: [1, 0.5, -0.5], b: 0 };
+    const POS = '#7fe0ec', NEG = '#ffb98a', NEUTRAL = '#8fb4ff';
+    const SUB = ['₁', '₂', '₃'];
 
-  <div class="visuals-grid">
+    const FNS = {
+      sigmoid: { f: z => 1 / (1 + Math.exp(-z)), d: z => { const s = 1 / (1 + Math.exp(-z)); return s * (1 - s); }, sym: 'σ',
+                 desc: 'Squashes any z into 0 to 1, like a probability. Very large or small z flatten out, so the slope (and learning) fades.' },
+      tanh:    { f: z => Math.tanh(z), d: z => 1 - Math.tanh(z) ** 2, sym: 'tanh',
+                 desc: 'Like sigmoid but centred on zero, giving outputs from −1 to 1.' },
+      relu:    { f: z => Math.max(0, z), d: z => z > 0 ? 1 : 0, sym: 'ReLU',
+                 desc: 'Zero for negative z, unchanged for positive z. Simple and fast: the workhorse of modern deep learning.' },
+      leaky:   { f: z => z >= 0 ? z : 0.1 * z, d: z => z >= 0 ? 1 : 0.1, sym: 'LeakyReLU',
+                 desc: 'Like ReLU, but lets a little signal through for negative z, so the neuron never fully "dies".' },
+      linear:  { f: z => z, d: () => 1, sym: 'id',
+                 desc: 'No activation at all. Stacking linear neurons only ever gives a linear model, which is why networks need non-linear φ.' },
+    };
+    let fn = 'sigmoid';
 
-    <div class="card">
-      <p class="card-label">NEURON DIAGRAM</p>
-      <svg id="neuron-svg"
-          viewBox="0 0 620 140"
-          preserveAspectRatio="xMidYMid meet"
-          xmlns="http://www.w3.org/2000/svg"
-          class="neuron-svg-wrap"
-          aria-label="Neuron diagram showing inputs, weights, summation and activation">
-      </svg>
-    </div>
-
-    <div class="card">
-      <p class="card-label">ACTIVATION CURVE (current z shown as dot)</p>
-      <div class="chart-wrap">
-        <canvas id="actChart"
-                role="img"
-                aria-label="Activation function curve with current z value marked as an orange dot">
-          Activation function plot.
-        </canvas>
-      </div>
-    </div>
-
-  </div>
-</div><!-- /page-content -->
-
-<script>
-  const sliders = ['x1','x2','x3','w1','w2','w3','bias'];
-
-  function val(id) { return parseFloat(document.getElementById(id).value); }
-
-  function activate(fn, z) {
-    switch(fn) {
-      case 'sigmoid': return 1 / (1 + Math.exp(-z));
-      case 'relu':    return Math.max(0, z);
-      case 'tanh':    return Math.tanh(z);
-      case 'leaky':   return z >= 0 ? z : 0.1 * z;
-      case 'linear':  return z;
+    // ---------- build input/weight sliders ----------
+    const pairs = $('pairs');
+    for (let i = 0; i < 3; i++) {
+      pairs.insertAdjacentHTML('beforeend', `
+        <div class="control"><label for="x${i}">x${SUB[i]} <output id="x${i}Out"></output></label>
+          <input type="range" id="x${i}" min="-3" max="3" step="0.1" value="${DEFAULTS.x[i]}"></div>
+        <div class="control"><label for="w${i}">w${SUB[i]} <output id="w${i}Out"></output></label>
+          <input type="range" id="w${i}" min="-3" max="3" step="any" value="${DEFAULTS.w[i]}"></div>`);
     }
-  }
+    const ids = ['x0', 'x1', 'x2', 'w0', 'w1', 'w2', 'b', 'target'];
+    const v = id => +$(id).value;
+    const set = (id, val) => { $(id).value = Math.max(+$(id).min, Math.min(+$(id).max, val)); };
 
-  function fnLabel(fn) {
-    return { sigmoid:'σ', relu:'ReLU', tanh:'tanh', leaky:'LeakyReLU', linear:'f' }[fn];
-  }
+    function state() {
+      const x = [v('x0'), v('x1'), v('x2')], w = [v('w0'), v('w1'), v('w2')], b = v('b');
+      const terms = x.map((xi, i) => xi * w[i]);
+      const z = terms.reduce((a, t) => a + t, 0) + b;
+      return { x, w, b, terms, z, y: FNS[fn].f(z) };
+    }
 
-  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    // ---------- diagram ----------
+    const svg = $('diagram');
+    function drawDiagram(s) {
+      const inY = [60, 150, 240], inX = 90, sumX = 330, sumY = 150, outX = 540;
+      let h = `<defs>
+        <radialGradient id="glow"><stop offset="0%" stop-color="${NEUTRAL}" stop-opacity=".55"/><stop offset="100%" stop-color="${NEUTRAL}" stop-opacity="0"/></radialGradient>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fff"/></marker>
+      </defs>`;
+      const maxT = Math.max(1, ...s.terms.map(Math.abs));
+      s.x.forEach((xi, i) => {
+        const t = s.terms[i], col = t >= 0 ? POS : NEG, width = 1.5 + 7 * Math.abs(s.w[i]) / 3;
+        const dur = Math.abs(t) < 0.02 ? 0 : 2.4 - 1.9 * Math.min(1, Math.abs(t) / maxT);
+        // weighted link
+        h += `<line x1="${inX + 26}" y1="${inY[i]}" x2="${sumX - 46}" y2="${sumY}" stroke="${col}" stroke-opacity=".25" stroke-width="${width}" stroke-linecap="round"/>`;
+        if (dur) h += `<line class="flow" style="animation-duration:${dur.toFixed(2)}s" x1="${inX + 26}" y1="${inY[i]}" x2="${sumX - 46}" y2="${sumY}" stroke="${col}" stroke-width="${Math.max(1.5, width * 0.45)}" stroke-linecap="round"/>`;
+        // weight label at the link midpoint
+        const mx = (inX + sumX) / 2 - 10, my = (inY[i] + sumY) / 2 + (i === 1 ? -12 : (i === 0 ? -8 : 20));
+        h += `<text x="${mx}" y="${my}" text-anchor="middle" font-size="13" fill="${col}">w${SUB[i]} = ${s.w[i].toFixed(1)}</text>`;
+        // input node
+        h += `<circle cx="${inX}" cy="${inY[i]}" r="26" fill="#0d1b33" stroke="${xi >= 0 ? POS : NEG}" stroke-width="2"/>`;
+        h += `<text x="${inX}" y="${inY[i] + 5}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">${xi.toFixed(1)}</text>`;
+        h += `<text x="${inX - 36}" y="${inY[i] + 5}" text-anchor="end" font-size="14" fill="rgba(217,226,255,.7)">x${SUB[i]}</text>`;
+      });
+      // bias
+      h += `<line x1="${sumX}" y1="40" x2="${sumX}" y2="${sumY - 46}" stroke="${s.b >= 0 ? POS : NEG}" stroke-opacity=".6" stroke-width="2" stroke-dasharray="3 4"/>`;
+      h += `<text x="${sumX}" y="30" text-anchor="middle" font-size="13" fill="rgba(217,226,255,.8)">bias b = ${s.b.toFixed(1)}</text>`;
+      // summation node
+      h += `<circle cx="${sumX}" cy="${sumY}" r="46" fill="#111f3b" stroke="#c9b8ff" stroke-width="2.5"/>`;
+      h += `<text x="${sumX}" y="${sumY - 6}" text-anchor="middle" font-size="22" fill="#c9b8ff">Σ</text>`;
+      h += `<text x="${sumX}" y="${sumY + 20}" text-anchor="middle" font-size="14" fill="#fff">z = ${s.z.toFixed(2)}</text>`;
+      // activation link
+      h += `<line x1="${sumX + 46}" y1="${sumY}" x2="${outX - 50}" y2="${sumY}" stroke="#fff" stroke-opacity=".7" stroke-width="2" marker-end="url(#arrow)"/>`;
+      h += `<rect x="${(sumX + outX) / 2 - 40}" y="${sumY - 18}" width="80" height="36" rx="10" fill="#0d1b33" stroke="#ffe08a" stroke-width="1.5"/>`;
+      h += `<text x="${(sumX + outX) / 2}" y="${sumY + 5}" text-anchor="middle" font-size="14" fill="#ffe08a">${FNS[fn].sym}(z)</text>`;
+      // output node with glow that scales with |y|
+      const g = Math.min(1, Math.abs(s.y));
+      h += `<circle cx="${outX}" cy="${sumY}" r="${50 + 30 * g}" fill="url(#glow)" opacity="${0.25 + 0.75 * g}"/>`;
+      h += `<circle cx="${outX}" cy="${sumY}" r="40" fill="#0d1b33" stroke="${NEUTRAL}" stroke-width="2.5"/>`;
+      h += `<text x="${outX}" y="${sumY - 4}" text-anchor="middle" font-size="13" fill="rgba(217,226,255,.75)">y</text>`;
+      h += `<text x="${outX}" y="${sumY + 16}" text-anchor="middle" font-size="16" font-weight="600" fill="#fff">${s.y.toFixed(3)}</text>`;
+      // stage labels
+      [[inX, 'inputs'], [sumX, 'weighted sum'], [outX, 'output']].forEach(([x, t]) =>
+        h += `<text x="${x}" y="292" text-anchor="middle" font-size="12" letter-spacing="1" fill="rgba(217,226,255,.45)">${t.toUpperCase()}</text>`);
+      svg.innerHTML = h;
+    }
 
-  const colors = {
-    purple: isDark ? '#AFA9EC' : '#534AB7',
-    purpleBg: isDark ? '#26215C' : '#EEEDFE',
-    teal: isDark ? '#5DCAA5' : '#0F6E56',
-    tealBg: isDark ? '#04342C' : '#E1F5EE',
-    coral: isDark ? '#F0997B' : '#993C1D',
-    coralBg: isDark ? '#4A1B0C' : '#FAECE7',
-    text: isDark ? '#e8e6e1' : '#1a1918',
-    muted: isDark ? '#a0a09c' : '#6b6a67',
-    gridLine: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.07)',
-    surface: isDark ? '#242321' : '#ffffff',
-  };
-
-  let chart;
-  function buildChart() {
-    const fn = document.getElementById('activation').value;
-    const xs = [];
-    for (let v = -6; v <= 6.01; v += 0.1) xs.push(parseFloat(v.toFixed(2)));
-    const ys = xs.map(v => activate(fn, v));
-
-    if (chart) chart.destroy();
-    chart = new Chart(document.getElementById('actChart'), {
+    // ---------- activation chart ----------
+    Chart.defaults.color = 'rgba(217,226,255,0.7)';
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial';
+    const grid = { color: 'rgba(255,255,255,0.06)' };
+    const chart = new Chart($('actChart'), {
       type: 'line',
-      data: {
-        labels: xs,
-        datasets: [
-          {
-            label: 'φ(z)',
-            data: ys,
-            borderColor: colors.purple,
-            borderWidth: 2.5,
-            pointRadius: 0,
-            tension: 0.35,
-            borderDash: []
-          },
-          {
-            label: 'Current z',
-            data: [],
-            borderColor: colors.coral,
-            borderWidth: 2,
-            pointRadius: 9,
-            pointStyle: 'circle',
-            showLine: false,
-            pointBackgroundColor: colors.coralBg,
-            pointBorderColor: colors.coral,
-            pointBorderWidth: 2.5
-          }
-        ]
-      },
+      data: { datasets: [
+        { label: 'φ(z)', data: [], borderColor: '#c9b8ff', borderWidth: 2.5, pointRadius: 0 },
+        { label: 'slope', data: [], borderColor: '#ffe08a', borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, hidden: true },
+        { type: 'scatter', label: 'now', data: [], pointRadius: 8, pointBackgroundColor: '#ffb98a', pointBorderColor: '#fff', pointBorderWidth: 2 },
+      ] },
       options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(4)}`
-            }
-          }
-        },
+        animation: false, responsive: true, maintainAspectRatio: false, parsing: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
         scales: {
-          x: {
-            type: 'linear',
-            min: -6, max: 6,
-            ticks: {
-              color: colors.muted,
-              font: { size: 11, family: "'Courier New', monospace" },
-              callback: v => Number.isInteger(v) ? v : null,
-              stepSize: 1
-            },
-            grid: { color: colors.gridLine },
-            border: { color: colors.gridLine },
-            title: { display: true, text: 'z (weighted sum)', color: colors.muted, font: { size: 12 } }
-          },
-          y: {
-            ticks: { color: colors.muted, font: { size: 11, family: "'Courier New', monospace" } },
-            grid: { color: colors.gridLine },
-            border: { color: colors.gridLine },
-            title: { display: true, text: 'φ(z)', color: colors.muted, font: { size: 12 } }
-          }
+          x: { type: 'linear', min: -6, max: 6, grid, title: { display: true, text: 'z (weighted sum)' } },
+          y: { grid, title: { display: true, text: 'φ(z)' } }
         }
       }
     });
-  }
-
-  function drawNeuron(x1, x2, x3, w1, w2, w3, b, z, y) {
-    const svg = document.getElementById('neuron-svg');
-
-    function nodeColor(v) {
-      if (v > 0.01) return { bg: colors.tealBg, stroke: colors.teal, text: colors.teal };
-      if (v < -0.01) return { bg: colors.coralBg, stroke: colors.coral, text: colors.coral };
-      return { bg: colors.purpleBg, stroke: colors.purple, text: colors.purple };
+    function buildCurve() {
+      const pts = [], grads = [];
+      for (let z = -6; z <= 6.001; z += 0.05) { pts.push({ x: z, y: FNS[fn].f(z) }); grads.push({ x: z, y: FNS[fn].d(z) }); }
+      chart.data.datasets[0].data = pts; chart.data.datasets[1].data = grads;
+      const ys = pts.map(p => p.y);
+      chart.options.scales.y.min = Math.min(-0.1, Math.floor(Math.min(...ys)));
+      chart.options.scales.y.max = Math.max(1.1, Math.min(6, Math.ceil(Math.max(...ys))));
+      $('fnDesc').textContent = FNS[fn].desc;
     }
 
-    const inputs = [
-      { label: `x\u2081 = ${x1.toFixed(1)}`, w: `w\u2081 = ${w1.toFixed(1)}`, val: x1, y: 30 },
-      { label: `x\u2082 = ${x2.toFixed(1)}`, w: `w\u2082 = ${w2.toFixed(1)}`, val: x2, y: 70 },
-      { label: `x\u2083 = ${x3.toFixed(1)}`, w: `w\u2083 = ${w3.toFixed(1)}`, val: x3, y: 110 }
-    ];
+    // ---------- contributions ----------
+    function drawContrib(s) {
+      const rows = [...s.terms.map((t, i) => [`w${SUB[i]}·x${SUB[i]}`, t, false]), ['bias b', s.b, false], ['z total', s.z, true]];
+      const scale = Math.max(3, ...rows.map(r => Math.abs(r[1])));
+      $('contrib').innerHTML = rows.map(([lab, val, total]) => {
+        const w = 50 * Math.abs(val) / scale, left = val >= 0 ? 50 : 50 - w;
+        const col = total ? '#c9b8ff' : (val >= 0 ? POS : NEG);
+        return `<div class="contrib-row${total ? ' total' : ''}"><span class="lab">${lab}</span>
+          <div class="track"><div class="bar" style="left:${left}%;width:${w}%;background:${col}"></div></div>
+          <span class="num">${val >= 0 ? '+' : ''}${val.toFixed(2)}</span></div>`;
+      }).join('');
+    }
 
-    const sumX = 300, sumY = 70, outX = 500, outY = 70;
-    const r = 28, rIn = 14, rOut = 26;
-
-    let html = '';
-
-    inputs.forEach(inp => {
-      const c = nodeColor(inp.val);
-      html += `<circle cx="70" cy="${inp.y}" r="${rIn}" fill="${c.bg}" stroke="${c.stroke}" stroke-width="1.5"/>`;
-      html += `<text x="50" y="${inp.y + 4}" text-anchor="end" font-size="10" fill="${c.text}" font-family="'Courier New',monospace">${inp.label}</text>`;
-      html += `<line x1="${70+rIn}" y1="${inp.y}" x2="${sumX - r - 6}" y2="${sumY}" stroke="${colors.muted}" stroke-width="1" stroke-dasharray="4,3" opacity="0.6"/>`;
-      const mx = (70+rIn + sumX - r - 6) / 2 - 50;
-      const my = (inp.y + sumY) / 1.5 - 30;
-      html += `<text x="${mx}" y="${my}" text-anchor="start" font-size="10" fill="${colors.muted}" font-family="'Courier New',monospace">${inp.w}</text>`;
-    });
-
-    html += `<circle cx="${sumX}" cy="${sumY}" r="${r}" fill="${colors.purpleBg}" stroke="${colors.purple}" stroke-width="2"/>`;
-    html += `<text x="${sumX}" y="${sumY - 6}" text-anchor="middle" font-size="12" fill="${colors.purple}" font-family="'Courier New',monospace">&#8721;+b</text>`;
-    html += `<text x="${sumX}" y="${sumY + 10}" text-anchor="middle" font-size="10" fill="${colors.purple}" font-family="'Courier New',monospace">z=${z.toFixed(2)}</text>`;
-
-    html += `<line x1="${sumX+r}" y1="${sumY}" x2="${outX - rOut - 6}" y2="${outY}" stroke="${colors.muted}" stroke-width="1.5"/>`;
-    html += `<text x="${(sumX+r+outX-rOut-6)/2}" y="${sumY - 8}" text-anchor="middle" font-size="16" fill="${colors.muted}" font-family="'Courier New',monospace">φ( )</text>`;
-
-    const oc = nodeColor(y > 0.5 ? 1 : y < -0.5 ? -1 : 0);
-    html += `<circle cx="${outX}" cy="${outY}" r="${rOut}" fill="${oc.bg}" stroke="${oc.stroke}" stroke-width="2"/>`;
-    html += `<text x="${outX}" y="${outY - 5}" text-anchor="middle" font-size="11" fill="${oc.text}" font-family="'Courier New',monospace">y</text>`;
-    html += `<text x="${outX}" y="${outY + 10}" text-anchor="middle" font-size="10" fill="${oc.text}" font-family="'Courier New',monospace">${y.toFixed(3)}</text>`;
-
-    html += `<line x1="${outX+rOut}" y1="${outY}" x2="${outX+rOut+24}" y2="${outY}" stroke="${colors.teal}" stroke-width="2"/>`;
-    html += `<polygon points="${outX+rOut+22},${outY-5} ${outX+rOut+30},${outY} ${outX+rOut+22},${outY+5}" fill="${colors.teal}"/>`;
-
-    html += `<text x="70" y="146" text-anchor="middle" font-size="16" fill="${colors.hint||colors.muted}">inputs</text>`;
-    html += `<text x="${sumX}" y="146" text-anchor="middle" font-size="16" fill="${colors.hint||colors.muted}">summation</text>`;
-    html += `<text x="${outX}" y="146" text-anchor="middle" font-size="16" fill="${colors.hint||colors.muted}">output</text>`;
-
-    svg.innerHTML = html;
-  }
-
-  function update() {
-    const fn = document.getElementById('activation').value;
-    const x1=val('x1'), x2=val('x2'), x3=val('x3');
-    const w1=val('w1'), w2=val('w2'), w3=val('w3'), b=val('bias');
-    const z = x1*w1 + x2*w2 + x3*w3 + b;
-    const y = activate(fn, z);
-    const lbl = fnLabel(fn);
-
-    document.getElementById('out-num').textContent = y.toFixed(4);
-    document.getElementById('out-detail').textContent = `${lbl}(${z.toFixed(3)}) = ${y.toFixed(4)}`;
-    document.getElementById('z-formula').textContent = z.toFixed(4);
-    document.getElementById('y-formula').textContent = y.toFixed(4);
-
-    if (chart) {
-      chart.data.datasets[1].data = [{ x: z, y }];
+    // ---------- update ----------
+    function update() {
+      ids.forEach(id => { const o = $(id + 'Out'); if (o) o.textContent = (+$(id).value).toFixed(id === 'target' ? 2 : 1); });
+      const s = state();
+      drawDiagram(s);
+      drawContrib(s);
+      chart.data.datasets[2].data = [{ x: Math.max(-6, Math.min(6, s.z)), y: s.y }];
       chart.update('none');
+      $('yBig').textContent = `y = ${s.y.toFixed(3)}`;
+      $('yEq').textContent = `${FNS[fn].sym}(${s.z.toFixed(2)})`;
+      const loss = (s.y - v('target')) ** 2;
+      $('lossOut').textContent = `error² = ${loss.toFixed(4)}`;
     }
 
-    drawNeuron(x1, x2, x3, w1, w2, w3, b, z, y);
-  }
+    // ---------- learning: gradient descent on (y − target)² ----------
+    function gdStep() {
+      const s = state(), t = v('target');
+      const dLdz = 2 * (s.y - t) * FNS[fn].d(s.z), lr = 0.25;
+      s.w.forEach((wi, i) => set(`w${i}`, wi - lr * dLdz * s.x[i]));
+      set('b', s.b - lr * dLdz);
+      update();
+      return Math.abs(s.y - t);
+    }
+    let training = null;
+    const stopTraining = () => { clearInterval(training); training = null; $('trainBtn').textContent = '▶ Train'; };
+    $('trainBtn').addEventListener('click', () => {
+      if (training) return stopTraining();
+      let n = 0;
+      $('trainBtn').textContent = '■ Stop';
+      training = setInterval(() => { const err = gdStep(); if (++n > 120 || err < 0.002) stopTraining(); }, 60);
+    });
+    $('stepBtn').addEventListener('click', gdStep);
 
-  sliders.forEach(id => {
-    document.getElementById(id).addEventListener('input', () => {
-      document.getElementById(id + 'v').textContent = parseFloat(document.getElementById(id).value).toFixed(1);
+    // ---------- controls ----------
+    ids.forEach(id => $(id).addEventListener('input', update));
+    document.querySelectorAll('.fn-chips .chip').forEach(c => c.addEventListener('click', () => {
+      document.querySelectorAll('.fn-chips .chip').forEach(o => o.classList.toggle('active', o === c));
+      fn = c.dataset.fn; buildCurve(); update();
+    }));
+    $('showGrad').addEventListener('change', e => { chart.data.datasets[1].hidden = !e.target.checked; chart.update('none'); });
+    $('randBtn').addEventListener('click', () => {
+      ['x0', 'x1', 'x2', 'w0', 'w1', 'w2', 'b'].forEach(id => set(id, Math.round((Math.random() * 6 - 3) * 10) / 10));
       update();
     });
-  });
+    $('resetBtn').addEventListener('click', () => {
+      DEFAULTS.x.forEach((val, i) => set(`x${i}`, val)); DEFAULTS.w.forEach((val, i) => set(`w${i}`, val)); set('b', DEFAULTS.b);
+      update();
+    });
 
-  document.getElementById('activation').addEventListener('change', () => {
-    buildChart();
+    buildCurve();
     update();
-  });
-
-  buildChart();
-  update();
-</script>
-
-
-  <!-- Shared header + dropdown -->
-  <script src="/assets/js/header.js"></script>
-
+  })();
+  </script>
 </body>
 </html>

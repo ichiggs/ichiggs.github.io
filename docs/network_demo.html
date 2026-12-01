@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ocean Networks Demo – Dr. Ieuan Higgs</title>
+  <meta name="description" content="Interactive demo: building a complex network from ocean time series to find connected regions and influence length scales.">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+
+  <style>
+    .view-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.8rem; }
+    .map-wrap { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #071a33; }
+    #map { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: manipulation; }
+    .map-legend {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      margin-top: 0.7rem; font-size: 0.82rem; color: rgba(217,226,255,0.7); min-height: 1.6em;
+    }
+    .ramp { width: 160px; height: 10px; border-radius: 5px; }
+    #spark { width: 100%; height: 90px; display: block; }
+    .sel-info { font-size: 0.9rem; color: rgba(217,226,255,0.75); min-height: 3em; }
+    .explain { font-size: 0.85rem; color: rgba(217,226,255,0.65); margin: 0.8rem 0 0; }
+    @media (max-width: 600px) { .map-wrap { aspect-ratio: 3 / 2; } }
+  </style>
+</head>
+
+<body>
+  <div id="header-container"></div>
+
+  <main class="page-content demo">
+    <h1>Ocean networks: who talks to whom?</h1>
+    <p class="demo-sub">
+      Each dot is a location in a shelf sea, with its own time series of, say, chlorophyll. We link two locations
+      when their time series are strongly correlated. The resulting network shows two useful things:
+      <b>communities</b> (regions that share a lot of information internally but little across their borders) and
+      <b>length scales</b> (how far each location's influence reaches). In data assimilation, both help decide how far
+      an observation should be allowed to spread its correction.
+    </p>
+
+    <aside class="note">
+      <strong>An illustration of the method, not the paper's results.</strong>
+      This is the core idea behind
+      <a href="/research#networks">Investigating ecosystem connections in the shelf sea environment using complex networks</a>.
+      The paper builds its networks from a coupled physics–biogeochemistry model of the real North-West European Shelf.
+      The ocean on this page is synthetic: a handful of hidden "water masses" generate the time series, so you can check
+      what the network recovers against a known truth.
+    </aside>
+
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>Build the network</h2>
+          <div class="control">
+            <label for="thr">Link if correlation above <output id="thrOut"></output></label>
+            <input type="range" id="thr" min="0.3" max="0.97" step="0.01" value="0.75">
+          </div>
+          <div class="control">
+            <label for="noise">Local noise <output id="noiseOut"></output></label>
+            <input type="range" id="noise" min="0" max="1.5" step="0.05" value="0.6">
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="sweepBtn">▶ Sweep threshold</button>
+            <button class="btn secondary" id="seedBtn">New ocean</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>What the network finds</h2>
+          <div class="stats">
+            <div class="stat"><div class="k">Links</div><div class="v" id="nEdges">–</div></div>
+            <div class="stat"><div class="k">Communities</div><div class="v" id="nComm">–</div></div>
+            <div class="stat"><div class="k">Typical reach</div><div class="v" id="meanLen">–</div></div>
+            <div class="stat"><div class="k">Match to truth</div><div class="v" id="match">–</div></div>
+          </div>
+          <p class="explain">"Match to truth" is the share of location pairs that the network groups the same way as the
+            hidden water masses (Rand index).</p>
+        </div>
+
+        <div class="panel">
+          <h2>Selected location</h2>
+          <p class="sel-info" id="selInfo"></p>
+          <canvas id="spark"></canvas>
+        </div>
+      </div>
+
+      <div class="panel demo-visual">
+        <div class="view-tabs" role="group" aria-label="Colour the map by">
+          <button type="button" class="chip active" data-view="comm">Communities</button>
+          <button type="button" class="chip" data-view="reach">Influence length scale</button>
+          <button type="button" class="chip" data-view="truth">Hidden water masses (truth)</button>
+        </div>
+        <div class="map-wrap"><canvas id="map"></canvas></div>
+        <div class="map-legend" id="legend"></div>
+        <p class="explain">
+          Raise the threshold and the network breaks into tighter, smaller communities with shorter reach. Add noise and
+          regions blur together. Locations on the boundary between two water masses often have the shortest reach,
+          because they share information with neither side very strongly.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    const COLS = 22, ROWS = 14, T = 240, KM_PER_CELL = 25;
+    const PALETTE = ['#7fe0ec', '#ffb98a', '#c9b8ff', '#9be89b', '#ff8fb1', '#ffe08a', '#8fb4ff', '#f0a6ff', '#a6fff0', '#d0d0d0'];
+    const GREY = 'rgba(217,226,255,0.3)';
+    // Ordered ramp (dark blue → teal → green → yellow) for length scales
+    const RAMP = [[40, 60, 140], [33, 145, 140], [94, 201, 98], [253, 231, 37]];
+    const HINT = 'Hover over a dot, or tap it to pin it. The map then shows how strongly every other location correlates with it.';
+
+    const $ = id => document.getElementById(id);
+    function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    function gauss(rng) { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*rng()); }
+    function rampColour(t, ramp = RAMP) {
+      t = Math.max(0, Math.min(1, t)) * (ramp.length - 1);
+      const i = Math.min(ramp.length - 2, Math.floor(t)), f = t - i, a = ramp[i], b = ramp[i + 1];
+      return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
+    }
+    // Diverging ramp for correlation with the selected location
+    const corrColour = r => r >= 0 ? rampColour(r, [[60, 70, 95], [255, 185, 138]]) : rampColour(-r, [[60, 70, 95], [143, 180, 255]]);
+
+    let seed = 3, nodes = [], series = [], corr = null, comm = [], reach = [], adj = [];
+    let view = 'comm', hover = -1, pinned = -1;
+    const selected = () => pinned >= 0 ? pinned : hover;
+
+    // ---------- build a synthetic ocean ----------
+    function build() {
+      const rng = mulberry32(seed);
+      const noise = +$('noise').value;
+
+      const coastPhase = rng() * 6, islandX = 12 + rng() * 6, islandY = 3 + rng() * 8;
+      nodes = [];
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const coast = 2.5 + 1.8 * Math.sin(r * 0.55 + coastPhase) + 0.8 * Math.sin(r * 1.3);
+        const island = Math.hypot(c - islandX, (r - islandY) * 1.2) < 1.6;
+        if (c > coast && !island) nodes.push({ c, r });
+      }
+
+      // Hidden water masses, each with its own seasonal phase and red noise
+      const K = 4 + Math.floor(rng() * 3);
+      const masses = Array.from({ length: K }, () => ({ c: 4 + rng() * (COLS - 5), r: rng() * (ROWS - 1), phase: rng() * Math.PI * 2, amp: 0.6 + rng() * 0.8 }));
+      const signals = masses.map(m => {
+        const s = new Float64Array(T); let red = 0;
+        for (let t = 0; t < T; t++) { red = 0.92 * red + 0.4 * gauss(rng); s[t] = m.amp * Math.sin(2 * Math.PI * t / 60 + m.phase) + red; }
+        return s;
+      });
+
+      series = nodes.map(n => {
+        const d2 = masses.map(m => (n.c - m.c) ** 2 + (n.r - m.r) ** 2);
+        const w = d2.map(d => Math.exp(-d / 9));
+        const sum = w.reduce((a, b) => a + b, 0) || 1;
+        n.mass = d2.indexOf(Math.min(...d2));
+        const s = new Float64Array(T);
+        for (let t = 0; t < T; t++) { let v = 0; for (let k = 0; k < K; k++) v += (w[k] / sum) * signals[k][t]; s[t] = v; }
+        const m = s.reduce((a, b) => a + b, 0) / T;
+        const sd = Math.sqrt(s.reduce((a, b) => a + (b - m) ** 2, 0) / T) || 1;
+        let red = 0;
+        for (let t = 0; t < T; t++) { red = 0.7 * red + 0.7 * gauss(rng); s[t] = (s[t] - m) / sd + noise * red; }
+        return s;
+      });
+
+      const N = nodes.length, z = series.map(s => {
+        const m = s.reduce((a, b) => a + b, 0) / T;
+        const sd = Math.sqrt(s.reduce((a, b) => a + (b - m) ** 2, 0) / T) || 1;
+        return Array.from(s, v => (v - m) / sd);
+      });
+      corr = new Float32Array(N * N);
+      for (let i = 0; i < N; i++) {
+        corr[i * N + i] = 1;
+        for (let j = i + 1; j < N; j++) {
+          let acc = 0; const a = z[i], b = z[j];
+          for (let t = 0; t < T; t++) acc += a[t] * b[t];
+          corr[i * N + j] = corr[j * N + i] = acc / T;
+        }
+      }
+      hover = pinned = -1;
+      analyse();
+    }
+
+    // ---------- network analysis ----------
+    function analyse() {
+      const thr = +$('thr').value, N = nodes.length;
+      adj = Array.from({ length: N }, () => []);
+      let edges = 0;
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+        if (corr[i * N + j] > thr) { adj[i].push(j); adj[j].push(i); edges++; }
+      }
+      // Influence length scale: mean distance to linked locations
+      reach = nodes.map((n, i) => adj[i].length
+        ? adj[i].reduce((a, j) => a + Math.hypot(nodes[j].c - n.c, nodes[j].r - n.r), 0) / adj[i].length * KM_PER_CELL
+        : 0);
+
+      // Weighted label propagation for community detection
+      const rng = mulberry32(seed + 11);
+      const labels = nodes.map((_, i) => i), order = nodes.map((_, i) => i);
+      for (let iter = 0; iter < 30; iter++) {
+        for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+        let changed = false;
+        for (const i of order) {
+          if (!adj[i].length) continue;
+          const score = new Map();
+          for (const j of adj[i]) score.set(labels[j], (score.get(labels[j]) || 0) + corr[i * N + j]);
+          let best = labels[i], bestS = -1;
+          for (const [l, s] of score) if (s > bestS + 1e-9) { best = l; bestS = s; }
+          if (best !== labels[i]) { labels[i] = best; changed = true; }
+        }
+        if (!changed) break;
+      }
+      const counts = new Map(); labels.forEach(l => counts.set(l, (counts.get(l) || 0) + 1));
+      const ranked = [...counts.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).map(([l]) => l);
+      comm = labels.map(l => ranked.indexOf(l));
+
+      // Rand index between detected communities and the hidden water masses
+      let agree = 0, pairs = 0;
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+        const a = comm[i] >= 0 && comm[i] === comm[j], b = nodes[i].mass === nodes[j].mass;
+        if (a === b) agree++; pairs++;
+      }
+
+      const linked = reach.filter(v => v > 0);
+      $('nEdges').textContent = edges.toLocaleString();
+      $('nComm').textContent = ranked.length;
+      $('meanLen').textContent = linked.length ? `${Math.round(linked.reduce((a, b) => a + b, 0) / linked.length)} km` : '–';
+      $('match').textContent = `${Math.round(100 * agree / pairs)}%`;
+      refreshSelection();
+    }
+
+    // ---------- drawing ----------
+    const canvas = $('map'), ctx = canvas.getContext('2d');
+    let geom = { s: 1, ox: 0, oy: 0 };
+    function resize() {
+      const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
+      canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const s = Math.min(r.width / (COLS + 1), r.height / (ROWS + 1));
+      geom = { s, ox: (r.width - (COLS - 1) * s) / 2, oy: (r.height - (ROWS - 1) * s) / 2, w: r.width, h: r.height };
+      draw();
+    }
+    const px = n => [geom.ox + n.c * geom.s, geom.oy + n.r * geom.s];
+    // Colour scale tops out at the 95th percentile so one unusually long link does not wash out the map
+    const maxReach = () => { const v = reach.filter(x => x > 0).sort((a, b) => a - b); return v.length ? Math.max(1, v[Math.floor(0.95 * (v.length - 1))]) : 1; };
+
+    function colourOf(i) {
+      const sel = selected(), N = nodes.length;
+      if (sel >= 0) return i === sel ? '#ffffff' : corrColour(corr[sel * N + i]);
+      if (view === 'truth') return PALETTE[nodes[i].mass % PALETTE.length];
+      if (view === 'reach') return reach[i] > 0 ? rampColour(reach[i] / maxReach()) : GREY;
+      return comm[i] >= 0 ? PALETTE[comm[i] % PALETTE.length] : GREY;
+    }
+
+    function draw() {
+      if (!nodes.length || !geom.w) return;
+      const N = nodes.length, sel = selected();
+      ctx.clearRect(0, 0, geom.w, geom.h);
+
+      // Land
+      ctx.fillStyle = '#2b3a2a';
+      const occupied = new Set(nodes.map(n => n.r * COLS + n.c));
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        if (!occupied.has(r * COLS + c)) { const [x, y] = px({ c, r }); ctx.fillRect(x - geom.s / 2, y - geom.s / 2, geom.s + 1, geom.s + 1); }
+      }
+
+      if (sel < 0) {
+        // Whole network
+        ctx.lineWidth = 1;
+        for (let i = 0; i < N; i++) for (const j of adj[i]) {
+          if (j < i) continue;
+          const same = comm[i] >= 0 && comm[i] === comm[j];
+          ctx.strokeStyle = view === 'comm' && same ? colourOf(i) : 'rgba(217,226,255,0.7)';
+          ctx.globalAlpha = view === 'comm' ? (same ? 0.09 : 0.04) : 0.05;
+          const [x1, y1] = px(nodes[i]), [x2, y2] = px(nodes[j]);
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+      } else {
+        // Just the selected location's links, over its correlation map
+        const [x1, y1] = px(nodes[sel]);
+        ctx.lineWidth = 1.3;
+        ctx.strokeStyle = '#ffffff';
+        for (const j of adj[sel]) {
+          const [x2, y2] = px(nodes[j]);
+          ctx.globalAlpha = 0.15 + 0.5 * corr[sel * N + j];
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Nodes: size grows with number of links
+      const maxDeg = Math.max(1, ...adj.map(a => a.length));
+      for (let i = 0; i < N; i++) {
+        const [x, y] = px(nodes[i]);
+        const rad = i === sel ? geom.s * 0.34 : geom.s * (0.13 + 0.13 * Math.sqrt(adj[i].length / maxDeg));
+        ctx.fillStyle = colourOf(i);
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+        if (i === sel) { ctx.strokeStyle = pinned >= 0 ? '#ffe08a' : '#fff'; ctx.lineWidth = 2.5; ctx.stroke(); }
+      }
+    }
+
+    function drawLegend() {
+      const el = $('legend');
+      if (selected() >= 0) {
+        el.innerHTML = 'Correlation with the selected location: <span>−1</span><span class="ramp" style="background:linear-gradient(90deg,#8fb4ff,#3c465f,#ffb98a)"></span><span>+1</span>';
+      } else if (view === 'reach') {
+        el.innerHTML = `Typical reach (mean link distance): <span>0</span><span class="ramp" style="background:linear-gradient(90deg,${RAMP.map(c => `rgb(${c})`).join(',')})"></span><span>${Math.round(maxReach())}+ km</span>`;
+      } else if (view === 'truth') {
+        el.innerHTML = 'Colours = the hidden water masses that generated the data. The network never sees these.';
+      } else {
+        el.innerHTML = 'Colours = communities found from the network alone · grey = too few links to join one · dot size = number of links';
+      }
+    }
+
+    // Sparkline: selected location vs its most correlated location
+    const spark = $('spark'), sctx = spark.getContext('2d');
+    function drawSpark() {
+      const dpr = window.devicePixelRatio || 1, r = spark.getBoundingClientRect();
+      spark.width = r.width * dpr; spark.height = r.height * dpr; sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sctx.clearRect(0, 0, r.width, r.height);
+      const info = $('selInfo'), sel = selected();
+      if (sel < 0) { info.textContent = HINT; return; }
+      const N = nodes.length, nb = adj[sel];
+      let best = -1, bestC = -2;
+      for (let j = 0; j < N; j++) if (j !== sel && corr[sel * N + j] > bestC) { bestC = corr[sel * N + j]; best = j; }
+      info.innerHTML = `<b>${nb.length}</b> links · typical reach <b>${Math.round(reach[sel])} km</b>${pinned >= 0 ? ' · <span style="color:#ffe08a">pinned</span> (tap it again to release)' : ''}<br><span style="font-size:.8rem">Its time series (white) against its most similar location (orange), r = ${bestC.toFixed(2)}</span>`;
+      const plot = (s, colour, alpha) => {
+        let lo = Infinity, hi = -Infinity; for (const v of s) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+        sctx.strokeStyle = colour; sctx.globalAlpha = alpha; sctx.lineWidth = 1.5; sctx.beginPath();
+        for (let t = 0; t < T; t++) { const x = t / (T - 1) * r.width, y = r.height - 4 - (s[t] - lo) / (hi - lo || 1) * (r.height - 8); t ? sctx.lineTo(x, y) : sctx.moveTo(x, y); }
+        sctx.stroke(); sctx.globalAlpha = 1;
+      };
+      if (best >= 0) plot(series[best], '#ffb98a', 0.6);
+      plot(series[sel], '#ffffff', 1);
+    }
+
+    function refreshSelection() { draw(); drawSpark(); drawLegend(); }
+    function pick(e) {
+      const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+      let best = -1, bestD = (geom.s * 0.6) ** 2;
+      nodes.forEach((n, i) => { const [x, y] = px(n), d = (x - mx) ** 2 + (y - my) ** 2; if (d < bestD) { bestD = d; best = i; } });
+      return best;
+    }
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const i = pick(e); if (i !== hover) { hover = i; if (pinned < 0) refreshSelection(); }
+    });
+    canvas.addEventListener('pointerleave', () => { hover = -1; if (pinned < 0) refreshSelection(); });
+    canvas.addEventListener('click', e => {
+      const i = pick(e);
+      pinned = (i < 0 || i === pinned) ? -1 : i;
+      refreshSelection();
+    });
+
+    // ---------- controls ----------
+    const thr = $('thr'), noise = $('noise');
+    const sync = () => { $('thrOut').textContent = (+thr.value).toFixed(2); $('noiseOut').textContent = (+noise.value).toFixed(2); };
+    thr.addEventListener('input', () => { sync(); analyse(); });
+    noise.addEventListener('input', sync);
+    noise.addEventListener('change', build);
+    $('seedBtn').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e6); build(); });
+
+    document.querySelectorAll('.view-tabs .chip').forEach(chip => chip.addEventListener('click', () => {
+      document.querySelectorAll('.view-tabs .chip').forEach(c => c.classList.toggle('active', c === chip));
+      view = chip.dataset.view; pinned = -1; refreshSelection();
+    }));
+
+    // Sweep the threshold from strict to loose to watch the network grow
+    let sweeping = null;
+    const stopSweep = () => { clearInterval(sweeping); sweeping = null; $('sweepBtn').textContent = '▶ Sweep threshold'; };
+    $('sweepBtn').addEventListener('click', () => {
+      if (sweeping) return stopSweep();
+      let v = 0.97; thr.value = v; sync(); analyse();
+      $('sweepBtn').textContent = '■ Stop';
+      sweeping = setInterval(() => {
+        v -= 0.01; thr.value = v.toFixed(2); sync(); analyse();
+        if (v <= 0.5) stopSweep();
+      }, 90);
+    });
+
+    new ResizeObserver(() => { resize(); drawSpark(); }).observe(canvas);
+    sync();
+    build();
+    resize();
+  })();
+  </script>
+</body>
+</html>
