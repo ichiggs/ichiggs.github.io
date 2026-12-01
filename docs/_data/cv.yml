@@ -21,7 +21,7 @@ glance:
   - k: PhD
     v: AI/ML for Earth Systems, University of Reading (2025)
   - k: Focus
-    v: New AI theory &amp; methods for Earth system science
+    v: New AI &amp; CS methods for Earth system science
 
 sections:
   - id: experience

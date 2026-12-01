@@ -7,7 +7,7 @@ Personal website of Dr Ieuan Higgs, served by GitHub Pages from the `docs/` fold
 - `docs/index.html` – homepage (D3 globe)
 - `docs/_data/cv.yml` – all CV content (edit this to update the CV); `docs/about.html` lays it out
 - `docs/research.html` – key papers with plain-language summaries (also rendered with `site.html`)
-- `docs/lorenz.html`, `docs/neuron_demo.html`, `docs/da_demo.html`, `docs/network_demo.html`, `docs/good_plot.html` – interactive demos
+- `docs/lorenz.html`, `docs/neuron_demo.html`, `docs/da_demo.html`, `docs/network_demo.html`, `docs/downscaling_demo.html` – interactive demos
 - `docs/empty.html` – template for new standalone pages
 - `docs/assets/html/header.html` – shared header, loaded on every page by `docs/assets/js/header.js`
 - `docs/style.css`, `docs/assets/css/header.css` – shared styles

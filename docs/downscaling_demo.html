@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Downscaling Heat Demo – Dr. Ieuan Higgs</title>
+  <meta name="description" content="Interactive demo: sharpening a coarse heatwave forecast to street scale using land cover and citizen weather stations.">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+
+  <style>
+    .layer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 0.6rem; }
+    .layer-row .side { font-size: 0.72rem; text-transform: uppercase; letter-spacing: .08em; color: rgba(217,226,255,0.5); width: 44px; }
+    .map-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 70vh; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; touch-action: none; }
+    #map { width: 100%; height: 100%; display: block; image-rendering: auto; cursor: ew-resize; }
+    .tag-l, .tag-r {
+      position: absolute; top: 10px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; color: #fff;
+      background: rgba(5,9,18,0.75); backdrop-filter: blur(4px); pointer-events: none;
+    }
+    .tag-l { left: 10px; } .tag-r { right: 10px; }
+    .readout { font-size: 0.85rem; color: rgba(217,226,255,0.75); min-height: 2.6em; margin-top: 0.6rem; font-variant-numeric: tabular-nums; }
+    .ramp-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: rgba(217,226,255,0.7); margin-top: 0.5rem; flex-wrap: wrap; }
+    .ramp { width: 180px; height: 10px; border-radius: 5px; }
+    .lc-key { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; color: rgba(217,226,255,0.7); }
+    .lc-key span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+    .results { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    .results th, .results td { text-align: left; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .results th { color: rgba(217,226,255,0.6); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .05em; }
+    .results td.num { font-variant-numeric: tabular-nums; color: #fff; }
+    .results tr.best td { color: #9be89b; }
+    .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; color: rgba(217,226,255,0.8); cursor: pointer; }
+    .toggle input { accent-color: #ffe08a; }
+  </style>
+</head>
+
+<body>
+  <div id="header-container"></div>
+
+  <main class="page-content demo">
+    <h1>Downscaling a heatwave: from kilometres to streets</h1>
+    <p class="demo-sub">
+      In a heatwave, a park can be several degrees cooler than the streets around it, but weather models work on grids
+      roughly a kilometre across, too coarse to see that. They also tend to underestimate how much hotter the city centre
+      gets (the urban heat island). Here, a few citizen weather stations and a map of what is on the ground (buildings,
+      parks, water) are used to correct the coarse forecast and sharpen it to street scale.
+    </p>
+
+    <aside class="note">
+      <strong>An illustration of the idea, not the paper's results.</strong>
+      This is the core idea behind
+      <a href="/research#urban-heat">Machine learning bias correction and downscaling of urban heatwave temperature
+      predictions from kilometre to hectometre scale</a>, which used real Met Office forecasts, citizen weather stations
+      and land cover over London, with machine learning models such as random forests. The city, temperatures and
+      errors on this page are synthetic, and the method here is a deliberately simple linear regression.
+    </aside>
+
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>Weather stations</h2>
+          <div class="control">
+            <label for="nSta">Citizen weather stations <output id="nStaOut"></output></label>
+            <input type="range" id="nSta" min="5" max="200" step="5" value="40">
+          </div>
+          <div class="control">
+            <label for="staNoise">Station error <output id="staNoiseOut"></output></label>
+            <input type="range" id="staNoise" min="0" max="2" step="0.1" value="0.5">
+          </div>
+          <div class="btn-row" style="align-items:center">
+            <button class="btn" id="cityBtn">New city</button>
+            <label class="toggle"><input type="checkbox" id="showSta" checked> Show stations</label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>How well does each map match the truth?</h2>
+          <table class="results">
+            <thead><tr><th>Map</th><th>Typical error</th><th>Heat island</th></tr></thead>
+            <tbody id="results"></tbody>
+          </table>
+          <p style="font-size:0.82rem;color:rgba(217,226,255,0.6);margin:0.7rem 0 0">
+            "Typical error" is the mean absolute difference from the true temperature. "Heat island" is how much hotter
+            the dense centre is than the parks: the truth is the target.
+          </p>
+        </div>
+
+        <div class="panel">
+          <h2>What the regression learned</h2>
+          <div id="coefs" style="font-size:0.88rem;color:rgba(217,226,255,0.8);font-variant-numeric:tabular-nums"></div>
+        </div>
+      </div>
+
+      <div class="panel demo-visual">
+        <div class="layer-row" role="group" aria-label="Left map"><span class="side">Left</span><span id="leftChips"></span></div>
+        <div class="layer-row" role="group" aria-label="Right map"><span class="side">Right</span><span id="rightChips"></span></div>
+        <div class="map-wrap">
+          <canvas id="map"></canvas>
+          <span class="tag-l" id="tagL"></span><span class="tag-r" id="tagR"></span>
+        </div>
+        <div class="ramp-row" id="ramp"></div>
+        <div class="readout" id="readout">Drag across the map to move the divider. Hover to read off the temperatures at a point.</div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    const N = 120, F = 12, NC = N / F, CELL_M = 100;          // 120×120 cells of 100 m; coarse cells are 1.2 km
+    const LAYERS = {
+      land:   'Land cover',
+      coarse: 'Coarse model (1.2 km)',
+      interp: 'Smoothly interpolated',
+      down:   'Downscaled (regression)',
+      truth:  'Truth (100 m)',
+    };
+    let left = 'coarse', right = 'down', divider = 0.5, showSta = true;
+
+    function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    function blur(src, r, passes = 2) {                         // separable box blur, a cheap stand-in for heat mixing
+      let a = Float32Array.from(src), b = new Float32Array(N * N);
+      for (let p = 0; p < passes; p++) {
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          let s = 0, n = 0; for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < N) { s += a[y * N + xx]; n++; } } b[y * N + x] = s / n;
+        }
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          let s = 0, n = 0; for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < N) { s += b[yy * N + x]; n++; } } a[y * N + x] = s / n;
+        }
+      }
+      return a;
+    }
+
+    // ---------- build a synthetic city ----------
+    let seed = 5, M = {};
+    function buildCity() {
+      const rng = mulberry32(seed), idx = (x, y) => y * N + x;
+      const build = new Float32Array(N * N), park = new Float32Array(N * N), water = new Float32Array(N * N), rough = new Float32Array(N * N);
+      const cx = N * (0.4 + 0.2 * rng()), cy = N * (0.4 + 0.2 * rng());
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) rough[idx(x, y)] = rng();
+      const roughS = blur(rough, 3, 2);
+      // An irregular road network (not aligned with any grid, so it can't be mistaken for the model's blocks):
+      // main roads radiating from the centre, a ring road, and a couple of cross-town roads
+      const roads = [];
+      const nRadial = 6 + Math.floor(rng() * 3), a0 = rng() * Math.PI;
+      for (let k = 0; k < nRadial; k++) roads.push({ x: cx, y: cy, a: a0 + k * 2 * Math.PI / nRadial + (rng() - 0.5) * 0.5, ray: true });
+      for (let k = 0; k < 2; k++) roads.push({ x: N * rng(), y: N * rng(), a: rng() * Math.PI, ray: false });
+      const ringR = N * (0.2 + 0.1 * rng());
+      const onRoad = (x, y) => {
+        if (Math.abs(Math.hypot(x - cx, y - cy) - ringR) < 0.9) return true;
+        return roads.some(r => {
+          const dx = x - r.x, dy = y - r.y, along = dx * Math.cos(r.a) + dy * Math.sin(r.a);
+          if (r.ray && along < 0) return false;
+          return Math.abs(-dx * Math.sin(r.a) + dy * Math.cos(r.a)) < 0.8;
+        });
+      };
+      // buildings: dense centre fading outwards, broken up by the roads
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const d = Math.hypot(x - cx, y - cy) / N;
+        let b = Math.exp(-(d * d) / 0.06) * 0.95 + 0.25 * Math.exp(-(d * d) / 0.25);
+        b *= 0.6 + 0.8 * (roughS[idx(x, y)] - 0.3);
+        if (onRoad(x + 0.5, y + 0.5)) b *= 0.45;
+        build[idx(x, y)] = Math.max(0, Math.min(1, b));
+      }
+      // a meandering river
+      const amp = 6 + 8 * rng(), ph = rng() * 6, ry = N * (0.55 + 0.25 * (rng() - 0.5));
+      for (let x = 0; x < N; x++) {
+        const yc = ry + amp * Math.sin(x / 14 + ph);
+        for (let y = Math.floor(yc - 2.5); y <= Math.ceil(yc + 2.5); y++) if (y >= 0 && y < N) { water[idx(x, y)] = 1; build[idx(x, y)] = 0; }
+      }
+      // parks
+      const nParks = 4 + Math.floor(rng() * 3);
+      for (let k = 0; k < nParks; k++) {
+        const px = N * (0.15 + 0.7 * rng()), py = N * (0.15 + 0.7 * rng()), pr = 4 + 7 * rng();
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
+          if (Math.hypot(x - px, (y - py) * 1.2) < pr && !water[idx(x, y)]) { park[idx(x, y)] = 1; build[idx(x, y)] = 0; }
+      }
+
+      // features as the air "feels" them: heat and cooling spread a little beyond each surface
+      const bS = blur(build, 1, 1), pS = blur(park, 1, 2), wS = blur(water, 3);
+      const noise = blur(Float32Array.from({ length: N * N }, () => rng() - 0.5), 4, 2);
+      const truth = new Float32Array(N * N);
+      for (let p = 0; p < N * N; p++) {
+        const x = p % N;
+        truth[p] = 26 + 5 * bS[p] - 3.5 * pS[p] - 3.0 * wS[p] + 1.2 * (x / N - 0.5) + 3 * noise[p];
+      }
+
+      // coarse model: 1.2 km block averages, too cool in built-up blocks and slightly too warm elsewhere
+      const coarseC = new Float32Array(NC * NC);
+      for (let J = 0; J < NC; J++) for (let I = 0; I < NC; I++) {
+        let t = 0, b = 0;
+        for (let y = J * F; y < (J + 1) * F; y++) for (let x = I * F; x < (I + 1) * F; x++) { t += truth[idx(x, y)]; b += bS[idx(x, y)]; }
+        t /= F * F; b /= F * F;
+        coarseC[J * NC + I] = t - 3.0 * b + 0.6;
+      }
+      const coarse = new Float32Array(N * N), interp = new Float32Array(N * N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        coarse[idx(x, y)] = coarseC[Math.floor(y / F) * NC + Math.floor(x / F)];
+        // bilinear interpolation between coarse cell centres
+        const gx = Math.max(0, Math.min(NC - 1.001, (x + 0.5) / F - 0.5)), gy = Math.max(0, Math.min(NC - 1.001, (y + 0.5) / F - 0.5));
+        const i0 = Math.floor(gx), j0 = Math.floor(gy), fx = gx - i0, fy = gy - j0;
+        const c = (i, j) => coarseC[j * NC + i];
+        interp[idx(x, y)] = (1 - fx) * (1 - fy) * c(i0, j0) + fx * (1 - fy) * c(i0 + 1, j0) + (1 - fx) * fy * c(i0, j0 + 1) + fx * fy * c(i0 + 1, j0 + 1);
+      }
+
+      const lo = Math.min(...truth, ...coarse), hi = Math.max(...truth, ...coarse);
+      M = { build, park, water, bS, pS, wS, truth, coarse, interp, lo: Math.floor(lo), hi: Math.ceil(hi) };
+      placeStations();
+    }
+
+    // ---------- stations + regression ----------
+    function placeStations() {
+      const rng = mulberry32(seed * 7 + 1), n = +$('nSta').value, sd = +$('staNoise').value;
+      const sta = [];
+      let guard = 0;
+      while (sta.length < n && guard++ < 10000) {
+        const x = Math.floor(rng() * N), y = Math.floor(rng() * N), p = y * N + x;
+        if (M.water[p]) continue;
+        let u = 0; while (!u) u = rng();
+        sta.push({ x, y, p, obs: M.truth[p] + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()) });
+      }
+      M.sta = sta;
+      fitRegression();
+    }
+
+    function solve(A, b) {                                     // small Gaussian elimination with partial pivoting
+      const n = b.length, m = A.map((r, i) => [...r, b[i]]);
+      for (let c = 0; c < n; c++) {
+        let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[piv][c])) piv = r;
+        [m[c], m[piv]] = [m[piv], m[c]];
+        if (Math.abs(m[c][c]) < 1e-12) continue;
+        for (let r = 0; r < n; r++) if (r !== c) { const f = m[r][c] / m[c][c]; for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k]; }
+      }
+      return m.map((r, i) => Math.abs(r[i]) < 1e-12 ? 0 : r[n] / r[i]);
+    }
+
+    function fitRegression() {
+      // predictors: the coarse forecast (interpolated) plus what is on the ground nearby
+      const feats = p => [1, M.interp[p], M.bS[p], M.pS[p], M.wS[p]];
+      const K = 5, A = Array.from({ length: K }, () => new Array(K).fill(0)), b = new Array(K).fill(0);
+      const lambda = 0.002;                                   // light ridge penalty keeps the fit stable with few stations
+      M.sta.forEach(s => { const f = feats(s.p); for (let i = 0; i < K; i++) { b[i] += f[i] * s.obs; for (let j = 0; j < K; j++) A[i][j] += f[i] * f[j]; } });
+      for (let i = 1; i < K; i++) A[i][i] += lambda * M.sta.length;
+      const w = solve(A, b);
+      M.coef = w;
+      M.down = new Float32Array(N * N);
+      for (let p = 0; p < N * N; p++) { const f = feats(p); let v = 0; for (let i = 0; i < K; i++) v += w[i] * f[i]; M.down[p] = v; }
+      evaluate();
+      draw();
+    }
+
+    // ---------- evaluation ----------
+    function evaluate() {
+      const urban = [], green = [];
+      for (let p = 0; p < N * N; p++) { if (M.build[p] > 0.6) urban.push(p); else if (M.park[p]) green.push(p); }
+      const mean = (arr, f) => arr.reduce((a, p) => a + f[p], 0) / Math.max(1, arr.length);
+      const uhi = f => mean(urban, f) - mean(green, f);
+      const land = []; for (let p = 0; p < N * N; p++) if (!M.water[p]) land.push(p);
+      const mae = f => land.reduce((a, p) => a + Math.abs(f[p] - M.truth[p]), 0) / land.length;
+      const rows = [['coarse', M.coarse], ['interp', M.interp], ['down', M.down]].map(([k, f]) => ({ k, mae: mae(f), uhi: uhi(f) }));
+      const best = rows.reduce((a, r) => r.mae < a.mae ? r : a);
+      $('results').innerHTML = rows.map(r => `<tr class="${r === best ? 'best' : ''}"><td>${LAYERS[r.k]}</td><td class="num">${r.mae.toFixed(2)} °C</td><td class="num">${r.uhi.toFixed(1)} °C</td></tr>`).join('')
+        + `<tr><td>${LAYERS.truth}</td><td class="num">–</td><td class="num">${uhi(M.truth).toFixed(1)} °C</td></tr>`;
+      const c = M.coef, sgn = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+      $('coefs').innerHTML = `
+        <div>Temperature ≈ ${c[0].toFixed(1)} ${sgn(c[1])} × coarse forecast</div>
+        <div style="padding-left:1.2em">${sgn(c[2])} × building density</div>
+        <div style="padding-left:1.2em">${sgn(c[3])} × park cover</div>
+        <div style="padding-left:1.2em">${sgn(c[4])} × nearby water</div>
+        <p style="font-size:0.8rem;color:rgba(217,226,255,0.6);margin:0.6rem 0 0">Fitted on ${M.sta.length} stations. Buildings should come out
+        positive (warming) and parks and water negative (cooling). With very few stations the fit gets unreliable.</p>`;
+    }
+
+    // ---------- drawing ----------
+    const TEMP = [[13, 8, 135], [126, 3, 168], [204, 71, 120], [248, 149, 64], [240, 249, 33]];  // plasma-like ramp
+    function tempColour(v) {
+      let t = (v - M.lo) / (M.hi - M.lo); t = Math.max(0, Math.min(1, t)) * (TEMP.length - 1);
+      const i = Math.min(TEMP.length - 2, Math.floor(t)), f = t - i;
+      return TEMP[i].map((c, k) => c + (TEMP[i + 1][k] - c) * f);
+    }
+    function landColour(p) {
+      if (M.water[p]) return [40, 110, 200];
+      if (M.park[p]) return [70, 160, 80];
+      const b = M.build[p]; return [70 + 140 * b, 70 + 130 * b, 75 + 125 * b].map(v => 255 - v + 40);
+    }
+    const images = {};
+    function layerImage(key) {
+      const off = document.createElement('canvas'); off.width = N; off.height = N;
+      const ctx = off.getContext('2d'), img = ctx.createImageData(N, N);
+      for (let p = 0; p < N * N; p++) {
+        const c = key === 'land' ? landColour(p) : tempColour(M[key][p]);
+        img.data[p * 4] = c[0]; img.data[p * 4 + 1] = c[1]; img.data[p * 4 + 2] = c[2]; img.data[p * 4 + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return off;
+    }
+
+    const cv = $('map'), ctx = cv.getContext('2d');
+    function draw() {
+      if (!M.truth) return;
+      Object.keys(LAYERS).forEach(k => { images[k] = layerImage(k); });
+      render();
+    }
+    function render() {
+      const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+      cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const w = r.width, h = r.height, dx = divider * w;
+      ctx.imageSmoothingEnabled = false;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, dx, h); ctx.clip(); ctx.drawImage(images[left], 0, 0, w, h); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(dx, 0, w - dx, h); ctx.clip(); ctx.drawImage(images[right], 0, 0, w, h); ctx.restore();
+      // coarse grid lines on the coarse layer, so the 1.2 km blocks are obvious
+      [['coarse', 0, dx], ['coarse', dx, w]].forEach(([k, x0, x1], side) => {
+        if ((side === 0 ? left : right) !== k) return;
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, h); ctx.clip();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1;
+        for (let i = 1; i < NC; i++) { ctx.beginPath(); ctx.moveTo(i * w / NC, 0); ctx.lineTo(i * w / NC, h); ctx.moveTo(0, i * h / NC); ctx.lineTo(w, i * h / NC); ctx.stroke(); }
+        ctx.restore();
+      });
+      // stations
+      if (showSta) M.sta.forEach(s => {
+        const x = (s.x + 0.5) / N * w, y = (s.y + 0.5) / N * h;
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); ctx.stroke();
+      });
+      // divider
+      ctx.fillStyle = '#fff'; ctx.fillRect(dx - 1, 0, 2, h);
+      ctx.beginPath(); ctx.arc(dx, h / 2, 13, 0, 7); ctx.fillStyle = 'rgba(5,9,18,0.85)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '14px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⟷', dx, h / 2 + 1);
+      // scale bar
+      const kmPx = w / (N * CELL_M / 1000);
+      ctx.fillStyle = 'rgba(5,9,18,0.7)'; ctx.fillRect(10, h - 34, kmPx + 20, 24);
+      ctx.fillStyle = '#fff'; ctx.fillRect(20, h - 18, kmPx, 3);
+      ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('1 km', 20, h - 26);
+
+      $('tagL').textContent = LAYERS[left]; $('tagR').textContent = LAYERS[right];
+      const showRamp = left !== 'land' || right !== 'land';
+      $('ramp').innerHTML = (showRamp ? `<span>${M.lo} °C</span><span class="ramp" style="background:linear-gradient(90deg,${TEMP.map(c => `rgb(${c})`).join(',')})"></span><span>${M.hi} °C</span>` : '')
+        + (left === 'land' || right === 'land' ? `<span class="lc-key" style="margin-left:12px"><span style="--c:#c8c8c8">Buildings</span><span style="--c:#46a050">Parks</span><span style="--c:#286ec8">Water</span></span>` : '');
+    }
+
+    // ---------- interaction ----------
+    function chips(el, current, onPick) {
+      el.innerHTML = Object.entries(LAYERS).map(([k, v]) => `<button type="button" class="chip${k === current ? ' active' : ''}" data-k="${k}">${v}</button>`).join(' ');
+      el.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+        el.querySelectorAll('.chip').forEach(o => o.classList.toggle('active', o === c)); onPick(c.dataset.k); render();
+      }));
+    }
+    chips($('leftChips'), left, k => left = k);
+    chips($('rightChips'), right, k => right = k);
+
+    let dragging = false;
+    const posOf = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); divider = Math.max(0, Math.min(1, posOf(e)[0])); render(); });
+    cv.addEventListener('pointerup', () => { dragging = false; });
+    cv.addEventListener('pointermove', e => {
+      const [fx, fy] = posOf(e);
+      if (dragging) { divider = Math.max(0, Math.min(1, fx)); render(); }
+      const x = Math.floor(fx * N), y = Math.floor(fy * N);
+      if (x < 0 || y < 0 || x >= N || y >= N) return;
+      const p = y * N + x;
+      const what = M.water[p] ? 'River' : M.park[p] ? 'Park' : M.build[p] > 0.6 ? 'Dense buildings' : M.build[p] > 0.25 ? 'Suburbs' : 'Open ground';
+      $('readout').innerHTML = `<b>${what}</b> · truth <b>${M.truth[p].toFixed(1)} °C</b> · coarse ${M.coarse[p].toFixed(1)} · interpolated ${M.interp[p].toFixed(1)} · downscaled <b>${M.down[p].toFixed(1)} °C</b>`;
+    });
+
+    const sync = () => { $('nStaOut').textContent = $('nSta').value; $('staNoiseOut').textContent = `${(+$('staNoise').value).toFixed(1)} °C`; };
+    $('nSta').addEventListener('input', () => { sync(); placeStations(); });
+    $('staNoise').addEventListener('input', () => { sync(); placeStations(); });
+    $('cityBtn').addEventListener('click', () => { seed = Math.floor(Math.random() * 1e6); buildCity(); });
+    $('showSta').addEventListener('change', e => { showSta = e.target.checked; render(); });
+
+    new ResizeObserver(render).observe(cv);
+    sync();
+    buildCity();
+  })();
+  </script>
+</body>
+</html>

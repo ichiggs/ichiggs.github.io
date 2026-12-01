@@ -18,7 +18,7 @@ email: i.c.higgs@reading.ac.uk
 description: >- # this means to ignore newlines until "baseurl:"
   Dr Ieuan Higgs is a computer scientist and Lecturer in the University of Reading
   Computer Science Department, developing new AI, machine learning and computational
-  methods, and the theory behind them, for Earth system science: including data
+  methods for Earth system science: including data
   assimilation, emulation and explainable AI.
 baseurl: "" # the subpath of your site, e.g. /blog
 url: "" # the base hostname & protocol for your site, e.g. http://example.com
