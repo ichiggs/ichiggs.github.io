@@ -22,6 +22,8 @@
     .compare-table td.num { font-variant-numeric: tabular-nums; }
     .bar { height: 6px; border-radius: 3px; background: #8fb4ff; margin-top: 3px; }
     @media (max-width: 600px) { .chart-box { height: 210px; } }
+    .da-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.88rem; color: rgba(217,226,255,0.8); }
+    .da-legend span { display: inline-flex; align-items: center; gap: 7px; }
   </style>
 </head>
 
@@ -38,7 +40,7 @@
     </p>
 
     <aside class="note">
-      <strong>An illustration of the idea, not the paper's results.</strong>
+      <strong>An illustration of the key idea behind the paper.</strong>
       This is the core idea behind
       <a href="/research#hybrid-da">Hybrid machine learning data assimilation for marine biogeochemistry</a>,
       shrunk down to a two-variable toy. Here, a small ensemble supplies the link between observed and unobserved
@@ -97,11 +99,12 @@
           <div class="chart-title"><h3>Zooplankton (never observed)</h3><span>concentration</span></div>
           <div class="chart-box"><canvas id="chartZ"></canvas></div>
         </div>
-        <div class="legend">
-          <span style="--c:#ffffff">Truth</span>
-          <span style="--c:#7fe0ec">Forecast (ensemble mean)</span>
-          <span style="--c:rgba(127,224,236,0.25)">Ensemble spread</span>
-          <span style="--c:#ffb98a">Observations</span>
+        <!-- Each key is a small sample of the actual line style used in the charts -->
+        <div class="da-legend">
+          <span><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="#fff" stroke-width="1.8" stroke-dasharray="5 4"/></svg>Truth</span>
+          <span><svg width="30" height="12" aria-hidden="true"><line x1="1" y1="6" x2="29" y2="6" stroke="#7fe0ec" stroke-width="2.5"/></svg>Forecast (ensemble mean)</span>
+          <span><svg width="30" height="12" aria-hidden="true"><rect x="1" y="1" width="28" height="10" rx="2" fill="rgba(127,224,236,0.25)"/></svg>Ensemble spread</span>
+          <span><svg width="30" height="12" aria-hidden="true"><circle cx="8" cy="6" r="3.5" fill="#ffb98a"/><circle cx="22" cy="6" r="3.5" fill="#ffb98a"/></svg>Observations</span>
         </div>
         <p style="font-size:0.85rem;color:rgba(217,226,255,0.6);margin:0">
           Model: dP/dt = aP − bPZ, dZ/dt = cPZ − dZ, with a 40-member ensemble Kalman filter. The forecast starts from a

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Neuron Demo – Dr. Ieuan Higgs</title>
-  <meta name="description" content="Interactive demo: how a single artificial neuron turns inputs, weights and a bias into an output, and how it learns.">
+  <meta name="description" content="Interactive demo: how a single artificial neuron turns inputs, weights and a bias into an output.">
 
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/assets/css/header.css">
@@ -51,7 +51,7 @@
     <p class="demo-sub">
       Every neural network, from weather emulators to chatbots, is built from this one small unit. It multiplies each
       input by a <b>weight</b>, adds them up with a <b>bias</b> to get <i>z</i>, then passes <i>z</i> through an
-      <b>activation function</b> φ to produce its output <i>y</i>. Move the sliders to see each step, then let it learn.
+      <b>activation function</b> φ to produce its output <i>y</i>. Move the sliders to see each step.
     </p>
 
     <div class="demo-grid">
@@ -112,23 +112,6 @@
           </div>
         </div>
 
-        <div class="panel" style="margin-top:1rem">
-          <h2>Let it learn</h2>
-          <div class="control">
-            <label for="target">Target output <output id="targetOut"></output></label>
-            <input type="range" id="target" min="-1" max="1" step="0.05" value="0.2">
-          </div>
-          <div class="btn-row" style="align-items:center">
-            <button class="btn" id="trainBtn">▶ Train</button>
-            <button class="btn secondary" id="stepBtn">One step</button>
-            <span id="lossOut" style="font-size:0.9rem;color:rgba(217,226,255,0.75);font-variant-numeric:tabular-nums"></span>
-          </div>
-          <p style="font-size:0.82rem;color:rgba(217,226,255,0.6);margin:0.8rem 0 0">
-            Training nudges every weight and the bias a little way downhill on the error (gradient descent), just as a
-            full network learns, only with millions of weights instead of four. Try ReLU with a negative <i>z</i>: the
-            slope is zero, so it cannot learn. That is a "dead neuron".
-          </p>
-        </div>
       </div>
     </div>
   </main>
@@ -164,7 +147,7 @@
         <div class="control"><label for="w${i}">w${SUB[i]} <output id="w${i}Out"></output></label>
           <input type="range" id="w${i}" min="-3" max="3" step="any" value="${DEFAULTS.w[i]}"></div>`);
     }
-    const ids = ['x0', 'x1', 'x2', 'w0', 'w1', 'w2', 'b', 'target'];
+    const ids = ['x0', 'x1', 'x2', 'w0', 'w1', 'w2', 'b'];
     const v = id => +$(id).value;
     const set = (id, val) => { $(id).value = Math.max(+$(id).min, Math.min(+$(id).max, val)); };
 
@@ -266,7 +249,7 @@
 
     // ---------- update ----------
     function update() {
-      ids.forEach(id => { const o = $(id + 'Out'); if (o) o.textContent = (+$(id).value).toFixed(id === 'target' ? 2 : 1); });
+      ids.forEach(id => { const o = $(id + 'Out'); if (o) o.textContent = (+$(id).value).toFixed(1); });
       const s = state();
       drawDiagram(s);
       drawContrib(s);
@@ -274,28 +257,8 @@
       chart.update('none');
       $('yBig').textContent = `y = ${s.y.toFixed(3)}`;
       $('yEq').textContent = `${FNS[fn].sym}(${s.z.toFixed(2)})`;
-      const loss = (s.y - v('target')) ** 2;
-      $('lossOut').textContent = `error² = ${loss.toFixed(4)}`;
     }
 
-    // ---------- learning: gradient descent on (y − target)² ----------
-    function gdStep() {
-      const s = state(), t = v('target');
-      const dLdz = 2 * (s.y - t) * FNS[fn].d(s.z), lr = 0.25;
-      s.w.forEach((wi, i) => set(`w${i}`, wi - lr * dLdz * s.x[i]));
-      set('b', s.b - lr * dLdz);
-      update();
-      return Math.abs(s.y - t);
-    }
-    let training = null;
-    const stopTraining = () => { clearInterval(training); training = null; $('trainBtn').textContent = '▶ Train'; };
-    $('trainBtn').addEventListener('click', () => {
-      if (training) return stopTraining();
-      let n = 0;
-      $('trainBtn').textContent = '■ Stop';
-      training = setInterval(() => { const err = gdStep(); if (++n > 120 || err < 0.002) stopTraining(); }, 60);
-    });
-    $('stepBtn').addEventListener('click', gdStep);
 
     // ---------- controls ----------
     ids.forEach(id => $(id).addEventListener('input', update));

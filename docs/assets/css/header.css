@@ -139,6 +139,14 @@ nav.top-nav a, #dropdownToggle{ white-space:nowrap; }
   nav.top-nav{ gap:8px; font-size:17px; }
 }
 
+/* ========== SHORT SCREENS (laptops, big browser toolbars) ========== */
+@media (max-height: 800px) and (min-width: 761px){
+  :root{ --header-h: 84px; }
+  header h1{ font-size:30px; }
+  header p.small{ font-size:16px; }
+  nav.top-nav{ font-size:17px; }
+}
+
 /* ========== SMALL SCREENS ========== */
 @media (max-width: 760px){
   :root{ --header-h: 96px; }
