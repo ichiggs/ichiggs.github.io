@@ -3,7 +3,8 @@
   const container = document.getElementById('header-container');
   if (!container) return;
 
-  fetch('/assets/html/header.html')
+  // 'no-cache' makes the browser check for a newer header each visit (GitHub Pages otherwise caches it for 10 minutes)
+  fetch('/assets/html/header.html', { cache: 'no-cache' })
     .then(res => res.text())
     .then(html => {
       container.innerHTML = html;
