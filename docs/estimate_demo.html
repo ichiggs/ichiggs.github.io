@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Project Estimator – Dr. Ieuan Higgs</title>
+  <meta name="description" content="An advanced tool for predicting how long a project will really take.">
+
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/css/header.css">
+
+  <style>
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; font-size: 0.9rem; color: rgba(217,226,255,0.85); margin-bottom: 6px; }
+    .field small { display: block; font-size: 0.78rem; color: rgba(217,226,255,0.5); margin-top: 4px; }
+    textarea, input[type=number], select {
+      width: 100%; box-sizing: border-box; font: inherit; font-size: 0.95rem; color: #fff;
+      background: rgba(5,9,18,0.6); border: 1px solid rgba(217,226,255,0.15); border-radius: 10px; padding: 10px 12px;
+    }
+    textarea { min-height: 110px; resize: vertical; line-height: 1.5; }
+    textarea:focus, input:focus, select:focus { outline: none; border-color: rgba(143,180,255,0.6); }
+    .est-row { display: grid; grid-template-columns: 1fr 140px; gap: 8px; }
+    select option { background: #0b1324; }
+    .run { width: 100%; padding: 12px; font-size: 1rem; margin-top: 0.4rem; }
+    .run:disabled { opacity: 0.6; cursor: wait; }
+
+    .steps { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 8px; }
+    .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; font-size: 0.92rem; color: rgba(217,226,255,0.45); transition: color .2s; }
+    .steps li.active { color: #fff; }
+    .steps li.done { color: rgba(217,226,255,0.8); }
+    .steps .ico { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid rgba(217,226,255,0.25); box-sizing: border-box; }
+    .steps li.active .ico { border-color: #8fb4ff; border-top-color: transparent; animation: spin .8s linear infinite; }
+    .steps li.done .ico { border: none; background: #9be89b; position: relative; }
+    .steps li.done .ico::after { content: "✓"; position: absolute; inset: 0; font-size: 11px; line-height: 16px; text-align: center; color: #06210a; font-weight: 700; }
+    .steps .sub { display: block; font-size: 0.78rem; color: rgba(217,226,255,0.5); margin-top: 1px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.06); overflow: hidden; margin-bottom: 1rem; }
+    .bar div { height: 100%; width: 0; background: linear-gradient(90deg, #8fb4ff, #c9b8ff); transition: width .35s; }
+
+    .result { text-align: center; padding: 0.5rem 0 0.2rem; }
+    .result .k { font-size: 0.78rem; text-transform: uppercase; letter-spacing: .1em; color: rgba(217,226,255,0.55); }
+    .result .v { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 700; color: #fff; line-height: 1.1; margin: 0.3rem 0; font-variant-numeric: tabular-nums; }
+    .result .conf { font-size: 0.85rem; color: #9be89b; }
+    .breakdown { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 1rem 0; }
+    .breakdown td { padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .breakdown td:last-child { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+    .breakdown tr.total td { border-bottom: none; font-weight: 700; }
+    .advice { padding: 0.9rem 1.1rem; border-radius: 12px; background: rgba(255,224,138,0.07); border: 1px solid rgba(255,224,138,0.25); font-size: 0.95rem; }
+    .advice strong { color: #ffe08a; }
+    .flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .flag { font-size: 0.78rem; padding: 2px 9px; border-radius: 999px; background: rgba(255,185,138,0.15); color: #ffb98a; }
+    .placeholder { color: rgba(217,226,255,0.5); font-size: 0.95rem; text-align: center; padding: 2.5rem 1rem; }
+    details { margin-top: 1rem; font-size: 0.9rem; color: rgba(217,226,255,0.75); }
+    details summary { cursor: pointer; color: #8fb4ff; }
+    details p { margin: 0.6rem 0 0; }
+    code { background: rgba(255,255,255,0.07); padding: 1px 6px; border-radius: 5px; font-size: 0.88em; }
+  </style>
+</head>
+
+<body>
+  <div id="header-container"></div>
+
+  <main class="page-content demo">
+    <h1>Project Estimator</h1>
+    <p class="demo-sub">
+      Estimating how long a project will take is notoriously hard, whether it's a paper, a grant, a piece of code or a
+      new course. Describe the problem and your proposed solution, give your best estimate, and our analysis engine
+      will predict how long it will <em>really</em> take.
+    </p>
+
+    <div class="demo-grid">
+      <div>
+        <div class="panel">
+          <h2>Your project</h2>
+          <div class="field">
+            <label for="problem">What is the problem?</label>
+            <textarea id="problem" placeholder="e.g. Our monthly report takes days to pull together by hand from five different spreadsheets."></textarea>
+          </div>
+          <div class="field">
+            <label for="solution">What is your proposed solution?</label>
+            <textarea id="solution" placeholder="e.g. Just set up a quick shared template that everyone fills in. Should be simple."></textarea>
+          </div>
+          <div class="field">
+            <label for="est">How long do you think it will take?</label>
+            <div class="est-row">
+              <input type="number" id="est" min="0" step="0.5" value="2" inputmode="decimal">
+              <select id="unit">
+                <option value="hours">hours</option>
+                <option value="days" selected>days</option>
+                <option value="weeks">weeks</option>
+                <option value="months">months</option>
+              </select>
+            </div>
+            <small>Be honest. The model can tell.</small>
+          </div>
+          <button class="btn run" id="runBtn">Run estimate</button>
+        </div>
+      </div>
+
+      <div class="panel demo-visual" id="out">
+        <div class="placeholder" id="placeholder">Describe your project and press <b>Run estimate</b>.</div>
+
+        <div id="progress" hidden>
+          <h2>Analysing</h2>
+          <div class="bar"><div id="barFill"></div></div>
+          <ol class="steps" id="steps"></ol>
+        </div>
+
+        <div id="result" hidden>
+          <div class="result">
+            <div class="k">Predicted duration</div>
+            <div class="v" id="resultValue"></div>
+            <div class="conf" id="resultConf"></div>
+          </div>
+          <table class="breakdown" id="breakdown"></table>
+          <div class="advice" id="advice"></div>
+          <details>
+            <summary>How does it work?</summary>
+            <p>Behind the progress bar, the "analysis" is simple: it doubles your estimate.</p>
+            <p>That rule of thumb is often closer to reality than the original guess. Hofstadter's Law says that work
+              always takes longer than you expect, even when you allow for Hofstadter's Law. Estimates tend to leave out
+              the unknown unknowns: reviews and revisions, waiting on other people, meetings, and the problem that turns
+              up on the last day.</p>
+            <p>If the doubled figure is longer than you have, the answer is usually not to work faster but to do less:
+              narrow the scope until the project fits the time available.</p>
+          </details>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/assets/js/header.js"></script>
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    const OPTIMISM = ['just', 'simply', 'simple', 'quick', 'quickly', 'easy', 'easily', 'only', 'small', 'trivial', 'obviously', 'straightforward', 'minor', 'tweak'];
+    let lastResult = null;
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const fmt = (n, unit) => {
+      const v = Math.round(n * 100) / 100;
+      const u = v === 1 ? unit.replace(/s$/, '') : unit;
+      return `${v} ${u}`;
+    };
+
+    function analyseText(text) {
+      const words = (text.toLowerCase().match(/[a-z']+/g) || []);
+      const flags = {};
+      words.forEach(w => { if (OPTIMISM.includes(w)) flags[w] = (flags[w] || 0) + 1; });
+      return { words: words.length, flags };
+    }
+
+    async function run() {
+      const est = parseFloat($('est').value), unit = $('unit').value;
+      if (!(est > 0)) { $('est').focus(); $('est').setCustomValidity('Please enter an estimate above zero.'); $('est').reportValidity(); return; }
+      $('est').setCustomValidity('');
+
+      const text = `${$('problem').value} ${$('solution').value}`;
+      const { words, flags } = analyseText(text);
+      const nFlags = Object.values(flags).reduce((a, b) => a + b, 0);
+      const flagList = Object.entries(flags).map(([w, n]) => `"${w}"${n > 1 ? ` ×${n}` : ''}`).join(', ');
+      const gamed = lastResult && Math.abs(lastResult.value - est) < 1e-9 && lastResult.unit === unit;
+
+      const steps = [
+        ['Parsing problem statement', words ? `${words} words tokenised` : 'No description given: assuming it is "just a small change"'],
+        ['Assessing solution complexity', 'Mapping dependencies on everything you have not thought of yet'],
+        ['Scanning for optimism markers', nFlags ? `Found ${nFlags}: ${flagList}` : 'None found. Suspicious.'],
+        ['Consulting historical project data', 'Cross-referencing 1,000,000 projects that were "nearly done"'],
+        ['Running Monte Carlo simulation', 'Simulating 10,000 possible futures, including the one where a key person is off sick'],
+        ['Accounting for meetings, reviews and sign-off', 'Adding the parts nobody puts in the estimate'],
+        ['Applying Hofstadter correction', 'Correcting for the correction'],
+        ['Calibrating final prediction', gamed ? 'Input matches previous prediction. Recalibrating…' : 'Converging…'],
+      ];
+
+      $('runBtn').disabled = true; $('runBtn').textContent = 'Running…';
+      $('placeholder').hidden = true; $('result').hidden = true; $('progress').hidden = false;
+      $('steps').innerHTML = steps.map(([t, s]) => `<li><span class="ico"></span><span>${t}<span class="sub">${s}</span></span></li>`).join('');
+      const lis = [...$('steps').children];
+      for (let i = 0; i < lis.length; i++) {
+        lis[i].classList.add('active');
+        $('barFill').style.width = `${(i + 0.5) / lis.length * 100}%`;
+        await sleep(450 + Math.random() * 550);
+        lis[i].classList.replace('active', 'done');
+      }
+      $('barFill').style.width = '100%';
+      await sleep(300);
+
+      // The sophisticated algorithm
+      const predicted = est * 2;
+
+      $('resultValue').textContent = fmt(predicted, unit);
+      $('resultConf').textContent = `Confidence: ${(97 + Math.random() * 2.9).toFixed(1)}%`;
+      $('breakdown').innerHTML = `
+        <tr><td>Your estimate</td><td>${fmt(est, unit)}</td></tr>
+        <tr><td>Unknown unknowns</td><td>+${fmt(est * 0.4, unit)}</td></tr>
+        <tr><td>Reviews, revisions and sign-off</td><td>+${fmt(est * 0.3, unit)}</td></tr>
+        <tr><td>Meetings about the work</td><td>+${fmt(est * 0.2, unit)}</td></tr>
+        <tr><td>The problem found on the last day</td><td>+${fmt(est * 0.1, unit)}</td></tr>
+        <tr class="total"><td>Predicted duration</td><td>${fmt(predicted, unit)}</td></tr>`;
+      $('advice').innerHTML = `
+        ${gamed ? '<p style="margin:0 0 0.6rem"><strong>Nice try.</strong> You entered our last prediction, so the model has adjusted accordingly.</p>' : ''}
+        <strong>Too long?</strong> Don't change the estimate: change the work. Scope less: pick the smallest version
+        that solves the problem, deliver that, and estimate the next piece separately.
+        ${nFlags ? `<div class="flags">${Object.keys(flags).map(w => `<span class="flag">${w}</span>`).join('')}</div>
+        <div style="font-size:0.8rem;color:rgba(217,226,255,0.6);margin-top:6px">Words like these in a project description are often a sign it is bigger than it looks.</div>` : ''}`;
+
+      lastResult = { value: predicted, unit };
+      $('progress').hidden = true; $('result').hidden = false;
+      $('runBtn').disabled = false; $('runBtn').textContent = 'Run estimate again';
+    }
+
+    $('runBtn').addEventListener('click', run);
+    $('est').addEventListener('input', () => $('est').setCustomValidity(''));
+  })();
+  </script>
+</body>
+</html>
