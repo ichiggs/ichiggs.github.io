@@ -137,10 +137,10 @@ sections:
     title: Supervision
     entries:
       - when: Current
-        title: PhD student (main supervisor)
+        title: PhD (main supervisor), Yinting Feng
         org: Physics-informed generative approaches for dynamical system emulation
       - when: Current
-        title: PhD student (co-supervisor)
+        title: PhD (co-supervisor), Rimma Sytnik
         org: Explainability methods for physics-informed neural networks
       - title: Summer placement, Maria Dominic
         org: Machine learning emulation of marine biogeochemistry
